@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge, stock_badge %}
+{% block title %}Produits{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Produits</h1>
+        <p class="page-subtitle">{{ produits|length }} référence(s) — prix basés sur le PUMP (moyenne pondérée des achats)</p>
+    </div>
+    <a href="{{ url_for('ajouter_produit') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Ajouter
+    </a>
+</div>
+
+<div class="page-body">
+
+    {% if produits %}
+
+    <!-- Légende PUMP -->
+    <div class="inline-alert inline-alert-info mb-3" style="font-size:0.82rem;">
+        <i class="bi bi-info-circle"></i>
+        <span>
+            <strong>PUMP</strong> = Prix Unitaire Moyen Pondéré — calculé depuis tous les achats enregistrés pour chaque produit.
+            La <strong>marge réelle</strong> est calculée sur ce PUMP, pas sur le dernier prix d'achat saisi.
+        </span>
+    </div>
+
+    <!-- Filtres opérateur -->
+    <div class="d-flex gap-2 mb-3 flex-wrap">
+        <button class="btn btn-sm btn-outline-secondary filter-btn active" data-filter="all">
+            Tous <span style="color:var(--text-muted);margin-left:3px;">{{ produits|length }}</span>
+        </button>
+        <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="Orange">
+            <span style="background:#ea580c;width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px;"></span>Orange
+        </button>
+        <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="Ooredoo">
+            <span style="background:#dc2626;width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px;"></span>Ooredoo
+        </button>
+        <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="Tunisie Telecom">
+            <span style="background:#2563eb;width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px;"></span>Tunisie Telecom
+        </button>
+    </div>
+
+    <div class="table-card">
+        <table class="table mb-0" id="produitsTable">
+            <thead>
+                <tr>
+                    <th>Opérateur</th>
+                    <th>Valeur</th>
+                    <th>
+                        PUMP
+                        <span class="pump-hint" title="Prix Unitaire Moyen Pondéré de tous les achats">
+                            <i class="bi bi-question-circle"></i>
+                        </span>
+                    </th>
+                    <th>Prix vente</th>
+                    <th>Marge réelle</th>
+                    <th>Stock</th>
+                    <th>Achats</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in produits %}
+                {% set pump = pumps[p.id] %}
+                {% set marge_reelle = p.prix_vente - pump %}
+                {% set pct_marge = ((marge_reelle / p.prix_vente) * 100) if p.prix_vente > 0 else 0 %}
+                <tr data-operator="{{ p.operateur }}">
+                    <td>{{ op_badge(p.operateur) }}</td>
+                    <td style="font-weight:600;">{{ p.valeur }} DT</td>
+                    <td>
+                        <div style="font-weight:600;color:var(--text-main);">{{ "%.3f"|format(pump) }} DT</div>
+                        {% if pump != p.prix_achat %}
+                        <div style="font-size:0.73rem;color:var(--text-muted);">
+                            Catalogue : {{ "%.3f"|format(p.prix_achat) }} DT
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td style="font-weight:500;">{{ "%.3f"|format(p.prix_vente) }} DT</td>
+                    <td style="min-width:130px;">
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="font-weight:700;color:{% if marge_reelle > 0 %}var(--success){% elif marge_reelle == 0 %}var(--text-muted){% else %}var(--danger){% endif %};">
+                                {% if marge_reelle > 0 %}+{% endif %}{{ "%.3f"|format(marge_reelle) }} DT
+                            </span>
+                        </div>
+                        <div class="marge-bar-track mt-1">
+                            <div class="marge-bar-fill {% if marge_reelle <= 0 %}danger{% elif pct_marge < 5 %}amber{% endif %}"
+                                 style="width: {{ [pct_marge|abs, 100]|min }}%;"></div>
+                        </div>
+                        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">
+                            {{ "%.1f"|format(pct_marge) }}% de marge
+                        </div>
+                    </td>
+                    <td>{{ stock_badge(p.stock) }}</td>
+                    <td>
+                        {% set n = nb_achats[p.id] %}
+                        {% if n == 0 %}
+                            <span style="color:var(--text-muted);font-size:0.8rem;">Aucun</span>
+                        {% else %}
+                            <a href="{{ url_for('achats') }}?produit={{ p.id }}"
+                               style="font-size:0.82rem;color:var(--accent);text-decoration:none;font-weight:600;"
+                               title="Voir les {{ n }} achat(s) de ce produit">
+                                {{ n }} achat{% if n > 1 %}s{% endif %}
+                                <i class="bi bi-arrow-right" style="font-size:0.7rem;"></i>
+                            </a>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('modifier_produit', id=p.id) }}"
+                           class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Modifier">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <form action="{{ url_for('supprimer_produit', id=p.id) }}" method="POST"
+                              class="d-inline" onsubmit="return confirm('Supprimer ce produit ?')">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary btn-icon"
+                                    title="Supprimer"
+                                    style="color:var(--danger);border-color:var(--danger);">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-grid-2x2"></i>
+        <p>Aucun produit référencé pour l'instant.</p>
+        <a href="{{ url_for('ajouter_produit') }}" class="btn btn-primary">
+            <i class="bi bi-plus me-1"></i>Ajouter le premier produit
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        const filter = this.dataset.filter;
+        document.querySelectorAll('#produitsTable tbody tr').forEach(row => {
+            row.style.display = (filter === 'all' || row.dataset.operator === filter) ? '' : 'none';
+        });
+    });
+});
+</script>
+{% endblock %}

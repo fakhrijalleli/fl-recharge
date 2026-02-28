@@ -1,0 +1,56 @@
+{# ===== Reusable Jinja Macros ===== #}
+
+{# Operator badge (Orange / Ooredoo / TT) #}
+{% macro op_badge(operateur, extra_style='') %}
+{% if operateur == 'Orange' %}
+<span class="op-badge op-orange" style="{{ extra_style }}"><span class="op-dot"></span>{{ operateur }}</span>
+{% elif operateur == 'Ooredoo' %}
+<span class="op-badge op-ooredoo" style="{{ extra_style }}"><span class="op-dot"></span>{{ operateur }}</span>
+{% else %}
+<span class="op-badge op-tt" style="{{ extra_style }}"><span class="op-dot"></span>{{ operateur }}</span>
+{% endif %}
+{% endmacro %}
+
+{# Operator badge with product value #}
+{% macro op_badge_val(operateur, valeur, extra_style='') %}
+{{ op_badge(operateur, extra_style) }}
+<span style="font-weight:600;margin-left:4px;">{{ valeur }} DT</span>
+{% endmacro %}
+
+{# Compact badge: "valeurDT x qte" #}
+{% macro op_badge_compact(operateur, valeur, quantite) %}
+{% if operateur == 'Orange' %}
+<span class="op-badge op-orange" style="margin-right:2px;font-size:0.68rem;">{{ valeur }}DT&times;{{ quantite }}</span>
+{% elif operateur == 'Ooredoo' %}
+<span class="op-badge op-ooredoo" style="margin-right:2px;font-size:0.68rem;">{{ valeur }}DT&times;{{ quantite }}</span>
+{% else %}
+<span class="op-badge op-tt" style="margin-right:2px;font-size:0.68rem;">{{ valeur }}DT&times;{{ quantite }}</span>
+{% endif %}
+{% endmacro %}
+
+{# Payment mode icon badge #}
+{% macro mode_badge(mode) %}
+{% if mode == 'espece' %}
+<span class="badge bg-success bg-opacity-10 text-success" style="font-size:0.65rem;"><i class="bi bi-cash-coin"></i></span>
+{% elif mode == 'cheque' %}
+<span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:0.65rem;"><i class="bi bi-file-earmark-text"></i></span>
+{% else %}
+<span class="badge bg-info bg-opacity-10 text-info" style="font-size:0.65rem;"><i class="bi bi-bank"></i></span>
+{% endif %}
+{% endmacro %}
+
+{# Payment mode label (text) #}
+{% macro mode_label(mode) %}
+{% if mode == 'espece' %}Espèces{% elif mode == 'cheque' %}Chèque{% else %}Virement{% endif %}
+{% endmacro %}
+
+{# Stock badge #}
+{% macro stock_badge(stock) %}
+{% if stock == 0 %}
+<span class="badge-stock-rupture">Rupture</span>
+{% elif stock < 5 %}
+<span class="badge-stock-low">{{ stock }} unités</span>
+{% else %}
+<span class="badge-stock-ok">{{ stock }}</span>
+{% endif %}
+{% endmacro %}

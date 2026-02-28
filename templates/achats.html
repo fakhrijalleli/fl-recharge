@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge_val %}
+{% block title %}Achats{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Achats</h1>
+        <p class="page-subtitle">Historique des entrées de stock</p>
+    </div>
+    <a href="{{ url_for('nouvel_achat') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Nouvel achat
+    </a>
+</div>
+
+<div class="page-body">
+
+    {% if achats %}
+    <div class="table-card">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Produit</th>
+                    <th>Fournisseur</th>
+                    <th class="text-center">Qté</th>
+                    <th class="text-end">Total</th>
+                    <th>Règlement</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in achats %}
+                <tr>
+                    <td style="color:var(--text-muted);font-size:0.8rem;">#{{ a.id }}</td>
+                    <td>
+                        <span style="font-weight:500;">{{ a.date_achat.strftime('%d/%m/%Y') }}</span>
+                        <span style="color:var(--text-muted);font-size:0.8rem;margin-left:4px;">
+                            {{ a.date_achat.strftime('%H:%M') }}
+                        </span>
+                    </td>
+                    <td>{{ op_badge_val(a.produit.operateur, a.produit.valeur) }}</td>
+                    <td style="font-size:0.82rem;">
+                        {% if a.fournisseur %}
+                            <a href="{{ url_for('detail_fournisseur', id=a.fournisseur.id) }}"
+                               style="color:var(--accent);text-decoration:none;">
+                                <i class="bi bi-building me-1"></i>{{ a.fournisseur.nom }}
+                            </a>
+                        {% else %}
+                            <span style="color:var(--text-muted);">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <span class="badge-stock-ok">+{{ a.quantite }}</span>
+                    </td>
+                    <td class="text-end" style="font-weight:600;">
+                        {{ "%.3f"|format(a.total_achat) }} DT
+                    </td>
+                    <td style="font-size:0.82rem;">
+                        {% if a.statut_paiement == 'complet' %}
+                            <span class="badge-stock-ok">Soldé</span>
+                        {% elif a.statut_paiement == 'partiel' %}
+                            <span class="badge-stock-low">Partiel</span>
+                            <span style="color:var(--danger);font-size:0.75rem;display:block;">
+                                Reste : {{ "%.3f"|format(a.reste_a_payer) }} DT
+                            </span>
+                        {% else %}
+                            <span class="badge-stock-rupture">Impayé</span>
+                            <span style="color:var(--danger);font-size:0.75rem;display:block;">
+                                {{ "%.3f"|format(a.total_achat) }} DT
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('detail_achat', id=a.id) }}"
+                           class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Détail">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        <a href="{{ url_for('modifier_achat', id=a.id) }}"
+                           class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Modifier">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <form action="{{ url_for('supprimer_achat', id=a.id) }}" method="POST"
+                              class="d-inline"
+                              onsubmit="return confirm('Supprimer cet achat ? Le stock sera ajusté (-{{ a.quantite }} unités).')">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary btn-icon"
+                                    title="Supprimer"
+                                    style="color:var(--danger);border-color:var(--danger);">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <td colspan="4" class="text-end">Total {{ achats|length }} entrée(s)</td>
+                <td class="text-center">+{{ achats|sum(attribute='quantite') }}</td>
+                <td class="text-end">{{ "%.3f"|format(achats|sum(attribute='total_achat')) }} DT</td>
+                <td></td>
+                <td></td>
+            </tfoot>
+        </table>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-box-seam"></i>
+        <p>Aucun achat enregistré.</p>
+        <a href="{{ url_for('nouvel_achat') }}" class="btn btn-primary">
+            <i class="bi bi-plus me-1"></i>Enregistrer le premier achat
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

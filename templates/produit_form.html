@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}{{ action }} un produit{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('produits') }}" class="back-btn">
+            <i class="bi bi-arrow-left"></i> Retour aux produits
+        </a>
+        <h1 class="page-title">{{ action }} un produit</h1>
+    </div>
+</div>
+
+<div class="page-body">
+<div class="row justify-content-center">
+    <div class="col-lg-5 col-md-7">
+        <div class="card">
+            <div class="card-body" style="padding:24px;">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="operateur" class="form-label">Opérateur</label>
+                        <select class="form-select" id="operateur" name="operateur" required>
+                            <option value="" disabled {% if not produit %}selected{% endif %}>
+                                Sélectionner…
+                            </option>
+                            {% for op in operateurs %}
+                            <option value="{{ op }}"
+                                {% if produit and produit.operateur == op %}selected{% endif %}>
+                                {{ op }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="valeur" class="form-label">Valeur nominale (DT)</label>
+                        <input type="number" class="form-control" id="valeur" name="valeur"
+                               step="0.5" min="0.5"
+                               value="{{ produit.valeur if produit else '' }}"
+                               placeholder="5, 10, 20…" required>
+                        <div class="form-text">Valeur de la carte en Dinars Tunisiens.</div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label for="prix_achat" class="form-label">Prix d'achat (DT)</label>
+                            <input type="number" class="form-control" id="prix_achat" name="prix_achat"
+                                   step="0.001" min="0"
+                                   value="{{ produit.prix_achat if produit else '' }}"
+                                   placeholder="4.700" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="prix_vente" class="form-label">Prix de vente (DT)</label>
+                            <input type="number" class="form-control" id="prix_vente" name="prix_vente"
+                                   step="0.001" min="0"
+                                   value="{{ produit.prix_vente if produit else '' }}"
+                                   placeholder="5.000" required>
+                        </div>
+                    </div>
+
+                    <!-- Aperçu marge live -->
+                    <div class="inline-alert inline-alert-info mb-3" id="margePreview" style="display:none;">
+                        <i class="bi bi-calculator"></i>
+                        Marge unitaire : <strong id="margeVal">—</strong>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="stock" class="form-label">Stock initial</label>
+                        <input type="number" class="form-control" id="stock" name="stock"
+                               min="0" value="{{ produit.stock if produit else 0 }}" required>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('produits') }}" class="btn btn-outline-secondary">Annuler</a>
+                        <button type="submit" class="btn btn-primary">{{ action }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateMarge() {
+    const achat = parseFloat(document.getElementById('prix_achat').value) || 0;
+    const vente = parseFloat(document.getElementById('prix_vente').value) || 0;
+    const preview = document.getElementById('margePreview');
+    const margeVal = document.getElementById('margeVal');
+    if (achat > 0 && vente > 0) {
+        const marge = vente - achat;
+        margeVal.textContent = marge.toFixed(3) + ' DT';
+        margeVal.style.color = marge >= 0 ? 'var(--success)' : 'var(--danger)';
+        preview.style.display = 'flex';
+    } else {
+        preview.style.display = 'none';
+    }
+}
+document.getElementById('prix_achat').addEventListener('input', updateMarge);
+document.getElementById('prix_vente').addEventListener('input', updateMarge);
+</script>
+{% endblock %}

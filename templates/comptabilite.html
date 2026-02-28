@@ -1,0 +1,449 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge, op_badge_val %}
+{% block title %}Comptabilité{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Comptabilité</h1>
+        <p class="page-subtitle">Analyse financière et marges</p>
+    </div>
+    <!-- Filtre période -->
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="GET" class="d-flex align-items-center gap-2" id="filtreForm">
+            <input type="date" class="form-control" name="date_debut" value="{{ date_debut }}"
+                   style="width:145px;font-size:0.85rem;" id="fd">
+            <span style="color:var(--text-muted);font-size:0.85rem;">→</span>
+            <input type="date" class="form-control" name="date_fin" value="{{ date_fin }}"
+                   style="width:145px;font-size:0.85rem;" id="ff">
+            <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
+            <a href="{{ url_for('comptabilite') }}" class="btn btn-outline-secondary btn-sm">Réinit.</a>
+        </form>
+        <div class="d-flex gap-1">
+            <button class="btn btn-outline-secondary btn-sm" onclick="setRange('today')">Aujourd'hui</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="setRange('week')">7j</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="setRange('month')">Ce mois</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="setRange('year')">Cette année</button>
+        </div>
+    </div>
+</div>
+
+<div class="page-body">
+
+    <!-- KPIs financiers -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon indigo"><i class="bi bi-cash-stack"></i></div>
+                <div>
+                    <div class="kpi-label">Chiffre d'affaires</div>
+                    <div class="kpi-value accent">{{ "%.3f"|format(ca_total) }}</div>
+                    <div class="kpi-sub">DT sur la période</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon green"><i class="bi bi-graph-up-arrow"></i></div>
+                <div>
+                    <div class="kpi-label">Bénéfice net</div>
+                    <div class="kpi-value success">{{ "%.3f"|format(benefice_total) }}</div>
+                    <div class="kpi-sub">DT sur la période</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon amber"><i class="bi bi-box-seam"></i></div>
+                <div>
+                    <div class="kpi-label">Coût d'achat</div>
+                    <div class="kpi-value">{{ "%.3f"|format(cout_total) }}</div>
+                    <div class="kpi-sub">DT sur la période</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="kpi-card d-flex align-items-center gap-3">
+                <div class="kpi-icon slate"><i class="bi bi-percent"></i></div>
+                <div>
+                    <div class="kpi-label">Taux de marge</div>
+                    <div class="kpi-value">{{ "%.1f"|format(taux_marge) }}%</div>
+                    <div class="kpi-sub">marge / CA</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ CHART.JS — Tendance CA / Bénéfice par jour ═══ -->
+    {% if stats_journalier|length > 1 %}
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="table-card">
+                <div class="card-header">
+                    <i class="bi bi-graph-up" style="color:var(--accent);"></i>
+                    Tendance CA & Bénéfice
+                </div>
+                <div style="padding:16px 18px;">
+                    <canvas id="trendChart" height="220"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- BALANCE GÉNÉRALE — Cash flow par mode de paiement sur la période  -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="table-card">
+                <div class="card-header" style="justify-content:space-between;">
+                    <span><i class="bi bi-wallet2" style="color:var(--accent);"></i> Balance générale — Cash flow sur la période</span>
+                    <span style="font-size:0.78rem;color:var(--text-muted);">{{ date_debut }} → {{ date_fin }}</span>
+                </div>
+                <div style="padding:16px 18px;">
+                    <!-- Net par mode -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6 col-lg-3">
+                            <div style="padding:12px 14px;border-radius:8px;
+                                        background:{% if cf_net_espece >= 0 %}#f0fdf4{% else %}#fef2f2{% endif %};
+                                        border:2px solid {% if cf_net_espece >= 0 %}#bbf7d0{% else %}#fecaca{% endif %};">
+                                <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:700;letter-spacing:.5px;">
+                                    <i class="bi bi-cash-coin me-1"></i>Solde Espèces
+                                </div>
+                                <div style="font-size:1.2rem;font-weight:900;color:{% if cf_net_espece >= 0 %}var(--success){% else %}var(--danger){% endif %};">
+                                    {{ "%.3f"|format(cf_net_espece) }} DT
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <div style="padding:12px 14px;border-radius:8px;background:#f0f0ff;border:1px solid #c7d2fe;">
+                                <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:700;letter-spacing:.5px;">
+                                    <i class="bi bi-file-earmark-text me-1"></i>Solde Chèques
+                                </div>
+                                <div style="font-size:1.2rem;font-weight:900;color:#6366f1;">
+                                    {{ "%.3f"|format(cf_net_cheque) }} DT
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <div style="padding:12px 14px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;">
+                                <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:700;letter-spacing:.5px;">
+                                    <i class="bi bi-bank me-1"></i>Solde Banque
+                                </div>
+                                <div style="font-size:1.2rem;font-weight:900;color:#0ea5e9;">
+                                    {{ "%.3f"|format(cf_net_virement) }} DT
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <div style="padding:12px 14px;border-radius:8px;
+                                        background:{% if cf_net_total >= 0 %}#eef2ff{% else %}#fef2f2{% endif %};
+                                        border:2px solid {% if cf_net_total >= 0 %}#c7d2fe{% else %}#fecaca{% endif %};">
+                                <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:700;letter-spacing:.5px;">
+                                    <i class="bi bi-wallet2 me-1"></i>Cash flow net
+                                </div>
+                                <div style="font-size:1.2rem;font-weight:900;color:{% if cf_net_total >= 0 %}var(--accent){% else %}var(--danger){% endif %};">
+                                    {{ "%.3f"|format(cf_net_total) }} DT
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Tableau détaillé -->
+                    <table style="width:100%;font-size:0.82rem;border-collapse:collapse;">
+                        <thead>
+                            <tr style="border-bottom:2px solid var(--border);">
+                                <th style="padding:8px 0;font-weight:700;"></th>
+                                <th class="text-end" style="padding:8px 4px;font-weight:700;"><i class="bi bi-cash-coin me-1"></i>Espèces</th>
+                                <th class="text-end" style="padding:8px 4px;font-weight:700;"><i class="bi bi-file-earmark-text me-1"></i>Chèques</th>
+                                <th class="text-end" style="padding:8px 4px;font-weight:700;"><i class="bi bi-bank me-1"></i>Banque</th>
+                                <th class="text-end" style="padding:8px 0;font-weight:800;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="border-bottom:1px solid var(--border);">
+                                <td style="padding:8px 0;"><i class="bi bi-arrow-down-circle me-1" style="color:var(--success);"></i>Entrées</td>
+                                <td class="text-end" style="padding:8px 4px;color:var(--success);font-weight:600;">{{ "%.3f"|format(cf_entrees_espece) }}</td>
+                                <td class="text-end" style="padding:8px 4px;color:#6366f1;font-weight:600;">{{ "%.3f"|format(cf_entrees_cheque) }}</td>
+                                <td class="text-end" style="padding:8px 4px;color:#0ea5e9;font-weight:600;">{{ "%.3f"|format(cf_entrees_virement) }}</td>
+                                <td class="text-end" style="padding:8px 0;font-weight:800;color:var(--success);">{{ "%.3f"|format(cf_entrees_total) }}</td>
+                            </tr>
+                            <tr style="border-bottom:1px solid var(--border);">
+                                <td style="padding:8px 0;"><i class="bi bi-arrow-up-circle me-1" style="color:var(--danger);"></i>Sorties</td>
+                                <td class="text-end" style="padding:8px 4px;color:var(--danger);font-weight:600;">{{ "%.3f"|format(cf_sorties_espece) }}</td>
+                                <td class="text-end" style="padding:8px 4px;color:var(--danger);font-weight:600;">{{ "%.3f"|format(cf_sorties_cheque) }}</td>
+                                <td class="text-end" style="padding:8px 4px;color:var(--danger);font-weight:600;">{{ "%.3f"|format(cf_sorties_virement) }}</td>
+                                <td class="text-end" style="padding:8px 0;font-weight:800;color:var(--danger);">{{ "%.3f"|format(cf_sorties_total) }}</td>
+                            </tr>
+                            <tr style="background:#f8f9fa;">
+                                <td style="padding:8px 0;font-weight:800;"><i class="bi bi-arrow-left-right me-1"></i>Solde net</td>
+                                <td class="text-end" style="padding:8px 4px;font-weight:800;color:{% if cf_net_espece >= 0 %}var(--success){% else %}var(--danger){% endif %};">{{ "%.3f"|format(cf_net_espece) }}</td>
+                                <td class="text-end" style="padding:8px 4px;font-weight:800;color:{% if cf_net_cheque >= 0 %}#6366f1{% else %}var(--danger){% endif %};">{{ "%.3f"|format(cf_net_cheque) }}</td>
+                                <td class="text-end" style="padding:8px 4px;font-weight:800;color:{% if cf_net_virement >= 0 %}#0ea5e9{% else %}var(--danger){% endif %};">{{ "%.3f"|format(cf_net_virement) }}</td>
+                                <td class="text-end" style="padding:8px 0;font-weight:900;font-size:0.92rem;color:{% if cf_net_total >= 0 %}var(--accent){% else %}var(--danger){% endif %};">{{ "%.3f"|format(cf_net_total) }} DT</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+
+        <!-- Breakdown par opérateur -->
+        <div class="col-lg-6">
+            <div class="table-card">
+                <div class="card-header">
+                    <i class="bi bi-pie-chart" style="color:var(--accent);"></i>
+                    Répartition par opérateur
+                </div>
+                <div style="padding:16px 18px;">
+                    {% if stats_operateurs %}
+                        {% for op in stats_operateurs %}
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <div class="d-flex align-items-center gap-2">
+                                    {{ op_badge(op.operateur) }}
+                                    <span style="font-size:0.8rem;color:var(--text-muted);">
+                                        {{ op.nb_ventes }} vente(s) · {{ op.qte_vendue }} unités
+                                    </span>
+                                </div>
+                                <span style="font-weight:600;font-size:0.88rem;">{{ "%.3f"|format(op.ca) }} DT</span>
+                            </div>
+                            <!-- Barre CA -->
+                            <div class="progress mb-1">
+                                <div class="progress-bar
+                                    {% if op.operateur == 'Orange' %}amber
+                                    {% elif op.operateur == 'Ooredoo' %}red
+                                    {% else %}{% endif %}"
+                                    style="width:{{ op.pct_ca }}%"></div>
+                            </div>
+                            <div class="d-flex justify-content-between" style="font-size:0.75rem;color:var(--text-muted);">
+                                <span>Bénéfice : <strong style="color:var(--success);">{{ "%.3f"|format(op.benefice) }} DT</strong></span>
+                                <span>{{ "%.0f"|format(op.pct_ca) }}% du CA</span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state" style="padding:24px;">
+                            <i class="bi bi-inbox"></i>
+                            <p>Aucune donnée sur la période</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Évolution journalière -->
+        <div class="col-lg-6">
+            <div class="table-card">
+                <div class="card-header">
+                    <i class="bi bi-calendar3" style="color:var(--accent);"></i>
+                    Détail par jour
+                </div>
+                {% if stats_journalier %}
+                <div style="max-height:360px;overflow-y:auto;">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th class="text-center">Ventes</th>
+                                <th class="text-end">CA</th>
+                                <th class="text-end">Bénéfice</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for j in stats_journalier %}
+                            <tr>
+                                <td style="font-size:0.85rem;">{{ j.date }}</td>
+                                <td class="text-center">
+                                    <span style="font-size:0.82rem;color:var(--text-muted);">{{ j.nb_ventes }}</span>
+                                </td>
+                                <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(j.ca) }}</td>
+                                <td class="text-end" style="color:var(--success);font-weight:600;">
+                                    +{{ "%.3f"|format(j.benefice) }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <td colspan="2" class="text-end">Total</td>
+                            <td class="text-end">{{ "%.3f"|format(ca_total) }}</td>
+                            <td class="text-end" style="color:var(--success);">+{{ "%.3f"|format(benefice_total) }}</td>
+                        </tfoot>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state" style="padding:24px;">
+                    <i class="bi bi-calendar-x"></i>
+                    <p>Aucune vente sur la période sélectionnée</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Top produits vendus -->
+        <div class="col-lg-6">
+            <div class="table-card">
+                <div class="card-header">
+                    <i class="bi bi-trophy" style="color:var(--accent);"></i>
+                    Top produits vendus
+                </div>
+                {% if top_produits %}
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Produit</th>
+                            <th class="text-center">Qté</th>
+                            <th class="text-end">CA</th>
+                            <th class="text-end">Marge</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in top_produits %}
+                        <tr>
+                            <td>{{ op_badge_val(p.operateur, p.valeur) }}</td>
+                            <td class="text-center">{{ p.qte }}</td>
+                            <td class="text-end">{{ "%.3f"|format(p.ca) }}</td>
+                            <td class="text-end" style="color:var(--success);font-weight:600;">
+                                +{{ "%.3f"|format(p.marge) }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state" style="padding:24px;">
+                    <i class="bi bi-inbox"></i>
+                    <p>Aucune donnée</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Stock valorisé -->
+        <div class="col-lg-6">
+            <div class="table-card">
+                <div class="card-header" style="justify-content:space-between;">
+                    <span><i class="bi bi-archive" style="color:var(--accent);"></i> Valorisation du stock actuel</span>
+                    <span style="font-size:0.8rem;color:var(--text-muted);">
+                        Total : <strong style="color:var(--text-main);">{{ "%.3f"|format(valeur_stock_total) }} DT</strong>
+                    </span>
+                </div>
+                {% if stock_valorise %}
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Produit</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-end">Val. achat</th>
+                            <th class="text-end">Val. vente</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in stock_valorise %}
+                        {% if p.stock > 0 %}
+                        <tr>
+                            <td>{{ op_badge_val(p.operateur, p.valeur) }}</td>
+                            <td class="text-center">{{ p.stock }}</td>
+                            <td class="text-end" style="color:var(--text-muted);">
+                                {{ "%.3f"|format(p.stock * p.prix_achat) }}
+                            </td>
+                            <td class="text-end" style="font-weight:600;">
+                                {{ "%.3f"|format(p.stock * p.prix_vente) }}
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <td colspan="2" class="text-end">Total stock</td>
+                        <td class="text-end">{{ "%.3f"|format(valeur_stock_achat) }}</td>
+                        <td class="text-end">{{ "%.3f"|format(valeur_stock_total) }}</td>
+                    </tfoot>
+                </table>
+                {% else %}
+                <div class="empty-state" style="padding:24px;">
+                    <i class="bi bi-inbox"></i>
+                    <p>Aucun stock disponible</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// Quick-select date ranges
+function setRange(preset) {
+    var fd = document.getElementById('fd'), ff = document.getElementById('ff');
+    var today = new Date();
+    var fmt = function(d) { return d.toISOString().slice(0, 10); };
+    ff.value = fmt(today);
+    if (preset === 'today') {
+        fd.value = fmt(today);
+    } else if (preset === 'week') {
+        var w = new Date(today); w.setDate(w.getDate() - 6);
+        fd.value = fmt(w);
+    } else if (preset === 'month') {
+        fd.value = fmt(new Date(today.getFullYear(), today.getMonth(), 1));
+    } else if (preset === 'year') {
+        fd.value = fmt(new Date(today.getFullYear(), 0, 1));
+    }
+    document.getElementById('filtreForm').submit();
+}
+
+// Chart.js trend chart
+{% if stats_journalier|length > 1 %}
+var labels = {{ stats_journalier|reverse|map(attribute='date')|list|tojson }};
+var caData = {{ stats_journalier|reverse|map(attribute='ca')|list|tojson }};
+var benData = {{ stats_journalier|reverse|map(attribute='benefice')|list|tojson }};
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: labels,
+        datasets: [
+            {
+                label: 'CA',
+                data: caData,
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79,70,229,.08)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3,
+                borderWidth: 2
+            },
+            {
+                label: 'B\u00e9n\u00e9fice',
+                data: benData,
+                borderColor: '#059669',
+                backgroundColor: 'rgba(5,150,105,.08)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3,
+                borderWidth: 2
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { intersect: false, mode: 'index' },
+        plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+            tooltip: { callbacks: { label: function(ctx) { return ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(3) + ' DT'; } } }
+        },
+        scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: { grid: { color: '#f3f4f6' }, ticks: { font: { size: 11 }, callback: function(v) { return v + ' DT'; } } }
+        }
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

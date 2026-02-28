@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge_val %}
+{% block title %}{{ action }} fournisseur{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('fournisseurs') }}" class="back-btn">
+            <i class="bi bi-arrow-left"></i> Retour aux fournisseurs
+        </a>
+        <h1 class="page-title">{{ action }} fournisseur{% if fournisseur %} — {{ fournisseur.nom }}{% endif %}</h1>
+    </div>
+</div>
+
+<div class="page-body">
+<form method="POST">
+<div class="row g-3">
+
+    <!-- Infos fournisseur -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-building" style="color:var(--accent);"></i> Informations
+            </div>
+            <div class="card-body" style="padding:20px;">
+                <div class="mb-3">
+                    <label class="form-label">Nom <span style="color:var(--danger);">*</span></label>
+                    <input type="text" class="form-control" name="nom"
+                           value="{{ fournisseur.nom if fournisseur else '' }}" required placeholder="Nom du fournisseur">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Téléphone</label>
+                    <input type="text" class="form-control" name="telephone"
+                           value="{{ fournisseur.telephone or '' }}" placeholder="+216 xx xxx xxx">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Note</label>
+                    <input type="text" class="form-control" name="note"
+                           value="{{ fournisseur.note or '' }}" placeholder="Remarque optionnelle">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">
+                        <i class="bi bi-exclamation-triangle" style="color:#f59e0b;"></i>
+                        Dette antérieure
+                        <span style="color:var(--text-muted);font-weight:400;font-size:0.78rem;margin-left:4px;">
+                            (ce que vous leur devez déjà)
+                        </span>
+                    </label>
+                    <div class="input-group">
+                        <input type="number" class="form-control" name="dette_anterieure"
+                               step="0.001" min="0"
+                               value="{{ '%.3f'|format(fournisseur.dette_anterieure) if fournisseur and fournisseur.dette_anterieure else '' }}"
+                               placeholder="0.000">
+                        <span class="input-group-text">DT</span>
+                    </div>
+                    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:3px;">
+                        Laisser vide si aucune dette préexistante.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Prix d'achat par produit -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-tags" style="color:var(--accent);"></i>
+                Prix d'achat négociés par produit
+                <span style="font-size:0.75rem;color:var(--text-muted);font-weight:400;margin-left:8px;">
+                    Laisser vide = prix catalogue standard
+                </span>
+            </div>
+            <div class="card-body" style="padding:16px;">
+                {% if produits %}
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Produit</th>
+                                <th class="text-end">Prix catalogue</th>
+                                <th style="width:160px;">Prix fournisseur</th>
+                                <th class="text-end">Économie</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in produits %}
+                            {% set prix_exist = prix_existants.get(p.id, '') if prix_existants is defined else '' %}
+                            <tr>
+                                <td>{{ op_badge_val(p.operateur, p.valeur) }}</td>
+                                <td class="text-end" style="color:var(--text-muted);">{{ "%.3f"|format(p.prix_achat) }}</td>
+                                <td>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" class="form-control prix-fourn-input"
+                                               name="prix_{{ p.id }}"
+                                               step="0.001" min="0"
+                                               value="{{ '%.3f'|format(prix_exist) if prix_exist else '' }}"
+                                               placeholder="{{ '%.3f'|format(p.prix_achat) }}"
+                                               data-catalogue="{{ p.prix_achat }}"
+                                               data-id="{{ p.id }}">
+                                        <span class="input-group-text">DT</span>
+                                    </div>
+                                </td>
+                                <td class="text-end ecart-cell" id="ecart_{{ p.id }}" style="font-size:0.82rem;">—</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state" style="padding:20px;">
+                    <i class="bi bi-grid-2x2"></i>
+                    <p>Aucun produit référencé.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="d-flex justify-content-end gap-2 mt-3">
+    <a href="{{ url_for('fournisseurs') }}" class="btn btn-outline-secondary">Annuler</a>
+    <button type="submit" class="btn btn-primary px-4">
+        <i class="bi bi-check me-1"></i>{{ action }} le fournisseur
+    </button>
+</div>
+</form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.prix-fourn-input').forEach(input => {
+    function updateEcart() {
+        const id = input.dataset.id;
+        const catalogue = parseFloat(input.dataset.catalogue) || 0;
+        const val = parseFloat(input.value);
+        const cell = document.getElementById('ecart_' + id);
+        if (!isNaN(val) && input.value !== '') {
+            const diff = val - catalogue;
+            cell.textContent = (diff >= 0 ? '+' : '') + diff.toFixed(3) + ' DT';
+            cell.style.color = diff < 0 ? 'var(--success)' : diff > 0 ? 'var(--danger)' : 'var(--text-muted)';
+        } else {
+            cell.textContent = '—';
+            cell.style.color = '';
+        }
+    }
+    input.addEventListener('input', updateEcart);
+    updateEcart();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}Configuration initiale{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Configuration initiale</h1>
+        <p class="page-subtitle">Définir l'état de départ de l'application</p>
+    </div>
+</div>
+
+<div class="page-body">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <div class="table-card">
+                <div class="card-header">
+                    <i class="bi bi-gear-fill" style="color:var(--accent);"></i>
+                    {% if config %}Modifier la configuration{% else %}Première configuration{% endif %}
+                </div>
+                <div style="padding:24px;">
+                    {% if not config %}
+                    <div class="alert alert-info mb-4">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>Bienvenue !</strong> Avant de commencer à utiliser l'application, définissez vos soldes de départ, 
+                        dettes existantes et investissements initiaux. Ces valeurs serviront de base pour tous les calculs de balance.
+                    </div>
+                    {% endif %}
+
+                    <form method="POST">
+                        <!-- Date de configuration -->
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i class="bi bi-calendar3 me-1"></i>Date de démarrage
+                            </label>
+                            <input type="date" class="form-control" name="date_config" 
+                                   value="{% if config %}{{ config.date_config }}{% else %}{{ aujourd_hui.isoformat() }}{% endif %}" 
+                                   required>
+                            <small class="form-text text-muted">Date à partir de laquelle vous commencez à utiliser l'application</small>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Soldes initiaux -->
+                        <h5 class="mb-3" style="color:var(--accent);font-weight:700;">
+                            <i class="bi bi-wallet2 me-2"></i>Soldes initiaux
+                        </h5>
+                        <p class="text-muted mb-3" style="font-size:0.88rem;">
+                            Montants disponibles au démarrage dans chaque mode de paiement
+                        </p>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <label class="form-label">
+                                    <i class="bi bi-cash-coin me-1" style="color:var(--success);"></i>Espèces (DT)
+                                </label>
+                                <input type="number" step="0.001" class="form-control" name="solde_espece" 
+                                       value="{% if config %}{{ config.solde_espece_initial }}{% else %}0{% endif %}" 
+                                       placeholder="0.000">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">
+                                    <i class="bi bi-file-earmark-text me-1" style="color:#6366f1;"></i>Chèques (DT)
+                                </label>
+                                <input type="number" step="0.001" class="form-control" name="solde_cheque" 
+                                       value="{% if config %}{{ config.solde_cheque_initial }}{% else %}0{% endif %}" 
+                                       placeholder="0.000">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">
+                                    <i class="bi bi-bank me-1" style="color:#0ea5e9;"></i>Banque (DT)
+                                </label>
+                                <input type="number" step="0.001" class="form-control" name="solde_banque" 
+                                       value="{% if config %}{{ config.solde_banque_initial }}{% else %}0{% endif %}" 
+                                       placeholder="0.000">
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Note sur les dettes -->
+                        <div class="alert alert-info mb-4">
+                            <i class="bi bi-info-circle me-2"></i>
+                            <strong>Dettes clients et fournisseurs :</strong> Les dettes antérieures sont gérées individuellement 
+                            pour chaque client et fournisseur. Après avoir créé vos clients et fournisseurs, vous pouvez définir 
+                            leur <strong>dette antérieure</strong> directement dans leur fiche respective.
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Investissement initial -->
+                        <h5 class="mb-3" style="color:var(--accent);font-weight:700;">
+                            <i class="bi bi-piggy-bank me-2"></i>Investissement & Capital
+                        </h5>
+                        <p class="text-muted mb-3" style="font-size:0.88rem;">
+                            Apport personnel ou investissement initial pour démarrer l'activité
+                        </p>
+
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i class="bi bi-cash-stack me-1" style="color:var(--accent);"></i>Investissement initial (DT)
+                            </label>
+                            <input type="number" step="0.001" class="form-control" name="investissement" 
+                                   value="{% if config %}{{ config.investissement_initial }}{% else %}0{% endif %}" 
+                                   placeholder="0.000">
+                            <small class="form-text text-muted">Capital de départ ou apport personnel</small>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <!-- Notes -->
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i class="bi bi-pencil-square me-1"></i>Notes (optionnel)
+                            </label>
+                            <textarea class="form-control" name="notes" rows="3" 
+                                      placeholder="Notes ou commentaires sur la configuration initiale...">{% if config %}{{ config.notes }}{% endif %}</textarea>
+                        </div>
+
+                        <!-- Boutons -->
+                        <div class="d-flex gap-2 justify-content-end">
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle me-1"></i>Annuler
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-circle me-1"></i>
+                                {% if config %}Mettre à jour{% else %}Enregistrer{% endif %}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% if config %}
+            <!-- Résumé de la configuration -->
+            <div class="table-card mt-4">
+                <div class="card-header">
+                    <i class="bi bi-clipboard-data" style="color:var(--accent);"></i>
+                    Résumé de la configuration
+                </div>
+                <div style="padding:20px;">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div style="padding:12px;background:#f8f9fa;border-radius:6px;">
+                                <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;margin-bottom:4px;">
+                                    TRÉSORERIE INITIALE
+                                </div>
+                                <div style="font-size:1.3rem;font-weight:900;color:var(--accent);">
+                                    {{ "%.3f"|format(config.solde_espece_initial + config.solde_cheque_initial + config.solde_banque_initial) }} DT
+                                </div>
+                                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">
+                                    Espèces: {{ "%.3f"|format(config.solde_espece_initial) }} · 
+                                    Chèques: {{ "%.3f"|format(config.solde_cheque_initial) }} · 
+                                    Banque: {{ "%.3f"|format(config.solde_banque_initial) }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div style="padding:12px;background:#f8f9fa;border-radius:6px;">
+                                <div style="font-size:0.75rem;color:var(--text-muted);font-weight:600;margin-bottom:4px;">
+                                    INVESTISSEMENT INITIAL
+                                </div>
+                                <div style="font-size:1.3rem;font-weight:900;color:var(--success);">
+                                    {{ "%.3f"|format(config.investissement_initial) }} DT
+                                </div>
+                                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;">
+                                    Capital de départ / Apport personnel
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

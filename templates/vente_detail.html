@@ -1,0 +1,227 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge, mode_badge, mode_label %}
+{% block title %}Vente #{{ vente.id }}{% endblock %}
+
+{% block content %}
+{% set reste = vente.reste_a_payer %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('ventes') }}" class="back-btn">
+            <i class="bi bi-arrow-left"></i> Retour aux ventes
+        </a>
+        <h1 class="page-title">
+            Vente #{{ vente.id }}
+            {% if vente.statut_paiement == 'complet' %}
+                <span class="badge-stock-ok ms-2" style="font-size:0.75rem;">Soldé</span>
+            {% elif vente.statut_paiement == 'partiel' %}
+                <span class="badge-stock-low ms-2" style="font-size:0.75rem;">Paiement partiel</span>
+            {% else %}
+                <span class="badge-stock-rupture ms-2" style="font-size:0.75rem;">Impayé</span>
+            {% endif %}
+        </h1>
+        <p class="page-subtitle">
+            {{ vente.date_vente.strftime('%d/%m/%Y à %H:%M') }}
+            {% if vente.client %}
+            — <i class="bi bi-person"></i>
+            <a href="{{ url_for('detail_client', id=vente.client.id) }}"
+               style="color:var(--accent);text-decoration:none;">{{ vente.client.nom }}</a>
+            {% endif %}
+        </p>
+    </div>
+    <form action="{{ url_for('supprimer_vente', id=vente.id) }}" method="POST"
+          onsubmit="return confirm('Annuler cette vente ? Le stock sera restauré.')">
+        <button type="submit" class="btn btn-outline-secondary"
+                style="color:var(--danger);border-color:var(--danger);">
+            <i class="bi bi-x-circle me-1"></i>Annuler la vente
+        </button>
+    </form>
+</div>
+
+<div class="page-body">
+<div class="row g-3">
+
+    <!-- Lignes de vente -->
+    <div class="col-lg-8">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-list-ul" style="color:var(--accent);"></i>Lignes de vente
+            </div>
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Opérateur</th>
+                        <th>Valeur</th>
+                        <th class="text-center">Qté</th>
+                        <th class="text-end">Prix unit.</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Marge</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ligne in vente.lignes %}
+                    <tr>
+                        <td>{{ op_badge(ligne.produit.operateur) }}</td>
+                        <td style="font-weight:600;">{{ ligne.produit.valeur }} DT</td>
+                        <td class="text-center">{{ ligne.quantite }}</td>
+                        <td class="text-end" style="color:var(--text-muted);">
+                            {{ "%.3f"|format(ligne.prix_vente_unitaire) }} DT
+                        </td>
+                        <td class="text-end" style="font-weight:600;">
+                            {{ "%.3f"|format(ligne.total_ligne) }} DT
+                        </td>
+                        <td class="text-end" style="color:var(--success);font-weight:500;">
+                            +{{ "%.3f"|format(ligne.marge_ligne) }} DT
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <td colspan="4" class="text-end">Total</td>
+                    <td class="text-end" style="font-weight:700;">{{ "%.3f"|format(vente.total_ttc) }} DT</td>
+                    <td class="text-end" style="color:var(--success);font-weight:700;">
+                        +{{ "%.3f"|format(vente.total_marge) }} DT
+                    </td>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Versements -->
+        {% if vente.paiements %}
+        <div class="table-card mt-3">
+            <div class="card-header">
+                <i class="bi bi-cash-coin" style="color:var(--accent);"></i>Historique des versements
+            </div>
+            <table class="table mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th class="text-end">Montant</th>
+                        <th>Mode</th>
+                        <th>Note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in vente.paiements %}
+                    <tr>
+                        <td>{{ p.date_paiement.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td class="text-end" style="font-weight:700;color:var(--success);">
+                            +{{ "%.3f"|format(p.montant) }} DT
+                        </td>
+                        <td>{{ mode_badge(p.mode_paiement) }} {{ mode_label(p.mode_paiement) }}</td>
+                        <td style="color:var(--text-muted);">{{ p.note or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <td class="text-end">Total versé</td>
+                    <td class="text-end" style="font-weight:700;color:var(--success);">
+                        {{ "%.3f"|format(vente.montant_paye) }} DT
+                    </td>
+                    <td></td>
+                    <td></td>
+                </tfoot>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Sidebar récap + paiement -->
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">
+                <i class="bi bi-receipt" style="color:var(--accent);"></i>Récapitulatif
+            </div>
+            <div class="card-body">
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    {% if vente.client %}
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Client</span>
+                        <a href="{{ url_for('detail_client', id=vente.client.id) }}"
+                           style="font-weight:600;color:var(--accent);text-decoration:none;">
+                            {{ vente.client.nom }}
+                        </a>
+                    </div>
+                    {% endif %}
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Date</span>
+                        <span>{{ vente.date_vente.strftime('%d/%m/%Y %H:%M') }}</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Articles</span>
+                        <span>{{ vente.lignes|sum(attribute='quantite') }}</span>
+                    </div>
+                    <hr style="margin:4px 0;border-color:var(--border);">
+                    <div style="display:flex;justify-content:space-between;font-size:0.95rem;font-weight:700;">
+                        <span>Total TTC</span>
+                        <span style="color:var(--accent);">{{ "%.3f"|format(vente.total_ttc) }} DT</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Payé</span>
+                        <span style="color:var(--success);font-weight:600;">{{ "%.3f"|format(vente.montant_paye) }} DT</span>
+                    </div>
+                    {% if reste > 0 %}
+                    <div style="display:flex;justify-content:space-between;font-size:0.95rem;font-weight:700;padding:8px;background:#fef2f2;border-radius:6px;">
+                        <span style="color:var(--danger);">Reste à payer</span>
+                        <span style="color:var(--danger);">{{ "%.3f"|format(reste) }} DT</span>
+                    </div>
+                    {% else %}
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;padding:8px;background:#f0fdf4;border-radius:6px;">
+                        <span style="color:var(--success);">✓ Entièrement soldé</span>
+                    </div>
+                    {% endif %}
+                    <hr style="margin:4px 0;border-color:var(--border);">
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Bénéfice</span>
+                        <span style="color:var(--success);font-weight:600;">+{{ "%.3f"|format(vente.total_marge) }} DT</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Formulaire versement supplémentaire -->
+        {% if reste > 0 %}
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-plus-circle" style="color:var(--accent);"></i>Enregistrer un versement
+            </div>
+            <div class="card-body" style="padding:16px;">
+                <form action="{{ url_for('ajouter_paiement', id=vente.id) }}" method="POST">
+                    <div class="mb-2">
+                        <label class="form-label">Montant (max : {{ "%.3f"|format(reste) }} DT)</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" name="montant"
+                                   step="0.001" min="0.001" max="{{ reste }}"
+                                   placeholder="0.000" required>
+                            <span class="input-group-text">DT</span>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Mode de paiement</label>
+                        <select class="form-select form-select-sm" name="mode_paiement">
+                            <option value="espece" selected>Espèces</option>
+                            <option value="cheque">Chèque</option>
+                            <option value="virement">Virement bancaire</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Note <span style="color:var(--text-muted);font-weight:400;">(optionnel)</span></label>
+                        <input type="text" class="form-control" name="note" placeholder="Référence, détails…">
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                onclick="document.querySelector('[name=montant]').value = '{{ reste }}'">
+                            Tout solder
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                            <i class="bi bi-check me-1"></i>Valider
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+</div>
+{% endblock %}

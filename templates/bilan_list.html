@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}Bilan mensuel{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-calendar3" style="color:var(--accent);margin-right:8px;"></i>Bilan mensuel</h1>
+        <p class="page-subtitle">Suivi des charges, salaires, prêts et bénéfice net par mois</p>
+    </div>
+    <a href="{{ url_for('bilan_form') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Nouveau bilan
+    </a>
+</div>
+
+<div class="page-body">
+{% if bilans %}
+<div class="table-card">
+    <table class="table mb-0">
+        <thead>
+            <tr>
+                <th>Période</th>
+                <th class="text-end">Charges totales</th>
+                <th class="text-end">Pris en poche</th>
+                <th>Statut</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in bilans %}
+            <tr>
+                <td style="font-weight:600;">
+                    <a href="{{ url_for('bilan_detail', id=b.id) }}"
+                       style="color:var(--accent);text-decoration:none;">
+                        <i class="bi bi-calendar-month me-1"></i>{{ b.label_mois }}
+                    </a>
+                    {% if b.note %}
+                    <br><span style="font-size:0.75rem;color:var(--text-muted);">{{ b.note }}</span>
+                    {% endif %}
+                </td>
+                <td class="text-end" style="color:var(--danger);font-weight:600;">
+                    {{ "%.3f"|format(b.total_charges) }} DT
+                </td>
+                <td class="text-end" style="color:var(--success);font-weight:600;">
+                    {{ "%.3f"|format(b.pris_en_poche) }} DT
+                </td>
+                <td>
+                    {% if b.cloture %}
+                    <span class="badge-stock-ok">Clôturé</span>
+                    {% else %}
+                    <span class="badge-stock-low">En cours</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    <a href="{{ url_for('bilan_detail', id=b.id) }}"
+                       class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Détail">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    <a href="{{ url_for('bilan_form', id=b.id) }}"
+                       class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Modifier">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <form action="{{ url_for('supprimer_bilan', id=b.id) }}" method="POST" class="d-inline"
+                          onsubmit="return confirm('Supprimer ce bilan ?')">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary btn-icon"
+                                style="color:var(--danger);border-color:var(--danger);" title="Supprimer">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <i class="bi bi-calendar3" style="font-size:2.5rem;color:var(--text-muted);"></i>
+    <p>Aucun bilan créé pour l'instant.</p>
+    <a href="{{ url_for('bilan_form') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Créer le premier bilan
+    </a>
+</div>
+{% endif %}
+</div>
+{% endblock %}

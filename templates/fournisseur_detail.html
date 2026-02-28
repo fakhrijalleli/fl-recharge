@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge_val, mode_badge %}
+{% block title %}Fournisseur — {{ fournisseur.nom }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('fournisseurs') }}" class="back-btn">
+            <i class="bi bi-arrow-left"></i> Retour aux fournisseurs
+        </a>
+        <h1 class="page-title"><i class="bi bi-building" style="color:var(--accent);"></i> {{ fournisseur.nom }}</h1>
+        {% if fournisseur.telephone %}
+        <p class="page-subtitle"><i class="bi bi-telephone"></i> {{ fournisseur.telephone }}</p>
+        {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('modifier_fournisseur', id=fournisseur.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-pencil me-1"></i>Modifier
+        </a>
+        <a href="{{ url_for('nouvel_achat') }}?fournisseur={{ fournisseur.id }}" class="btn btn-primary">
+            <i class="bi bi-plus me-1"></i>Nouvel achat
+        </a>
+    </div>
+</div>
+
+<div class="page-body">
+<div class="row g-3 mb-3">
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Total achats</div>
+            <div class="kpi-value">{{ achats|length }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Montant total</div>
+            <div class="kpi-value">{{ "%.3f"|format(achats|sum(attribute='total_achat')) }} DT</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Prix négociés</div>
+            <div class="kpi-value">{{ prix_map|length }} produit(s)</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="kpi-card">
+            {% set du = fournisseur.total_du %}
+            <div class="kpi-label">Total dû</div>
+            <div class="kpi-value" style="color:{% if du > 0 %}#f59e0b{% else %}var(--success){% endif %};">{{ "%.3f"|format(du) }} DT</div>
+        </div>
+    </div>
+</div>
+
+{% if fournisseur.dette_anterieure > 0 %}
+<div class="row g-3 mb-3">
+    <div class="col-lg-8">
+        <div class="card" style="border-left:4px solid #f59e0b;">
+            <div class="card-header">
+                <i class="bi bi-exclamation-triangle-fill" style="color:#f59e0b;"></i>
+                Dette antérieure fournisseur
+                {% set dar = fournisseur.dette_anterieure_restante %}
+                {% if dar <= 0 %}
+                <span class="badge-stock-ok ms-2" style="font-size:0.72rem;">Soldée</span>
+                {% else %}
+                <span class="badge-stock-low ms-2" style="font-size:0.72rem;">{{ "%.3f"|format(dar) }} DT restant</span>
+                {% endif %}
+            </div>
+            <div class="card-body" style="padding:16px;">
+                <div class="row g-3">
+                    <div class="col-sm-4 text-center">
+                        <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;">Montant initial</div>
+                        <div style="font-size:1.2rem;font-weight:700;">{{ "%.3f"|format(fournisseur.dette_anterieure) }} DT</div>
+                    </div>
+                    <div class="col-sm-4 text-center">
+                        <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;">Total versé</div>
+                        {% set total_verse = fournisseur.dette_anterieure - fournisseur.dette_anterieure_restante %}
+                        <div style="font-size:1.2rem;font-weight:700;color:var(--success);">{{ "%.3f"|format(total_verse) }} DT</div>
+                    </div>
+                    <div class="col-sm-4 text-center">
+                        <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;">Reste à payer</div>
+                        <div style="font-size:1.2rem;font-weight:700;color:{% if dar > 0 %}#f59e0b{% else %}var(--success){% endif %};">{{ "%.3f"|format(dar) }} DT</div>
+                    </div>
+                </div>
+
+                {% if fournisseur.paiements_dette %}
+                <hr style="margin:12px 0;border-color:var(--border);">
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;">Historique des versements</div>
+                <table class="table table-sm mb-0" style="font-size:0.82rem;">
+                    <thead><tr><th>Date</th><th class="text-end">Montant</th><th>Mode</th><th>Note</th></tr></thead>
+                    <tbody>
+                        {% for p in fournisseur.paiements_dette %}
+                        <tr>
+                            <td>{{ p.date_paiement.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td class="text-end" style="color:var(--success);font-weight:600;">{{ "%.3f"|format(p.montant) }} DT</td>
+                            <td>{{ mode_badge(p.mode_paiement) }}</td>
+                            <td style="color:var(--text-muted);">{{ p.note or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+
+                {% if dar > 0 %}
+                <hr style="margin:12px 0;border-color:var(--border);">
+                <form action="{{ url_for('paiement_dette_fournisseur', id=fournisseur.id) }}" method="POST"
+                      class="row g-2 align-items-end">
+                    <div class="col-sm-4">
+                        <label class="form-label" style="font-size:0.78rem;">Effectuer un versement</label>
+                        <div class="input-group input-group-sm">
+                            <input type="number" class="form-control" name="montant"
+                                   id="detteFournMontant"
+                                   step="0.001" min="0.001" max="{{ dar }}"
+                                   placeholder="Montant" required>
+                            <span class="input-group-text">DT</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label" style="font-size:0.78rem;">Mode</label>
+                        <select class="form-select form-select-sm" name="mode_paiement">
+                            <option value="espece">Espèces</option>
+                            <option value="cheque">Chèque</option>
+                            <option value="virement">Virement</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label" style="font-size:0.78rem;">Note (optionnel)</label>
+                        <input type="text" class="form-control form-control-sm" name="note" placeholder="Détails…">
+                    </div>
+                    <div class="col-sm-2 d-flex gap-1">
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                onclick="document.getElementById('detteFournMontant').value='{{ dar }}'">
+                            Max
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                            <i class="bi bi-check"></i>
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+
+    <!-- Prix négociés -->
+    <div class="col-lg-4">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-tags" style="color:var(--accent);"></i> Prix d'achat négociés
+            </div>
+            {% if prix_map %}
+            <table class="table mb-0" style="font-size:0.82rem;">
+                <thead>
+                    <tr>
+                        <th>Produit</th>
+                        <th class="text-end">Prix fourn.</th>
+                        <th class="text-end">Catalogue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in tous_produits %}
+                    {% if p.id in prix_map %}
+                    <tr>
+                        <td>{{ op_badge_val(p.operateur, p.valeur, 'font-size:0.72rem;') }}</td>
+                        <td class="text-end" style="font-weight:700;color:var(--success);">
+                            {{ "%.3f"|format(prix_map[p.id]) }}
+                        </td>
+                        <td class="text-end" style="color:var(--text-muted);">
+                            {{ "%.3f"|format(p.prix_achat) }}
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div style="padding:20px;text-align:center;color:var(--text-muted);font-size:0.85rem;">
+                <i class="bi bi-info-circle"></i> Aucun prix négocié
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Historique des achats -->
+    <div class="col-lg-8">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-box-seam" style="color:var(--accent);"></i> Historique des achats
+            </div>
+            {% if achats %}
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Date</th>
+                        <th>Produit</th>
+                        <th class="text-center">Qté</th>
+                        <th class="text-end">Prix unit.</th>
+                        <th class="text-end">Total</th>
+                        <th>Règlement</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in achats %}
+                    <tr>
+                        <td style="color:var(--text-muted);font-size:0.8rem;">#{{ a.id }}</td>
+                        <td>{{ a.date_achat.strftime('%d/%m/%Y') }}</td>
+                        <td>{{ op_badge_val(a.produit.operateur, a.produit.valeur) }}</td>
+                        <td class="text-center"><span class="badge-stock-ok">+{{ a.quantite }}</span></td>
+                        <td class="text-end" style="color:var(--text-muted);">{{ "%.3f"|format(a.prix_achat_unitaire) }} DT</td>
+                        <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(a.total_achat) }} DT</td>
+                        <td>
+                            {% if a.statut_paiement == 'complet' %}
+                                <span class="badge-stock-ok">Soldé</span>
+                            {% elif a.statut_paiement == 'partiel' %}
+                                <span class="badge-stock-low">Partiel</span>
+                            {% else %}
+                                <span class="badge-stock-rupture">Impayé</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('detail_achat', id=a.id) }}"
+                               class="btn btn-sm btn-outline-secondary btn-icon" title="Détail">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div style="padding:24px;text-align:center;color:var(--text-muted);">
+                <i class="bi bi-box-seam" style="font-size:1.5rem;"></i>
+                <p class="mb-0 mt-2">Aucun achat pour ce fournisseur.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge_val %}
+{% block title %}Dettes{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-exclamation-triangle-fill" style="color:var(--danger);margin-right:8px;"></i>Dettes</h1>
+        <p class="page-subtitle">Créances clients et dettes fournisseurs</p>
+    </div>
+</div>
+
+<div class="page-body">
+
+<!-- KPIs dettes -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid var(--danger);">
+            <div class="stat-label">À encaisser (clients)</div>
+            <div class="stat-value" style="color:var(--danger);">{{ "%.3f"|format(total_du_clients) }} DT</div>
+            <div class="stat-sub">{{ clients_avec_dette|length }} client(s) concerné(s)</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid #f59e0b;">
+            <div class="stat-label">À payer (fournisseurs)</div>
+            <div class="stat-value" style="color:#f59e0b;">{{ "%.3f"|format(total_du_fournisseurs) }} DT</div>
+            <div class="stat-sub">{{ fournisseurs_avec_dette|length }} fournisseur(s) concerné(s)</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid var(--text-muted);">
+            <div class="stat-label">Ventes impayées / partielles</div>
+            <div class="stat-value">{{ ventes_impayees|length }}</div>
+            <div class="stat-sub">transactions clients en attente</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid var(--text-muted);">
+            <div class="stat-label">Achats impayés / partiels</div>
+            <div class="stat-value">{{ achats_impaises|length }}</div>
+            <div class="stat-sub">transactions fournisseurs en attente</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+
+    <!-- ── Créances clients ── -->
+    <div class="col-lg-6">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-people" style="color:var(--accent);"></i>
+                Créances clients
+                {% if clients_avec_dette %}
+                <span class="badge-stock-rupture ms-2" style="font-size:0.72rem;">{{ clients_avec_dette|length }}</span>
+                {% endif %}
+            </div>
+            {% if clients_avec_dette %}
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th class="text-end">Dette antér.</th>
+                        <th class="text-end">Ventes dues</th>
+                        <th class="text-end">Total dû</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in clients_avec_dette|sort(attribute='total_du', reverse=True) %}
+                    {% set ventes_dues = c.ventes|selectattr('reste_a_payer', 'gt', 0)|list %}
+                    <tr>
+                        <td style="font-weight:600;">{{ c.nom }}
+                            {% if c.telephone %}<br><span style="font-size:0.75rem;color:var(--text-muted);">{{ c.telephone }}</span>{% endif %}
+                        </td>
+                        <td class="text-end" style="font-size:0.85rem;color:var(--text-muted);">
+                            {% if c.dette_anterieure > 0 %}
+                            {{ "%.3f"|format(c.dette_anterieure) }} DT
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="text-end" style="font-size:0.85rem;">
+                            {% set due_ventes = namespace(total=0) %}
+                            {% for v in c.ventes %}{% set due_ventes.total = due_ventes.total + v.reste_a_payer %}{% endfor %}
+                            {% if due_ventes.total > 0 %}
+                            <span style="color:var(--danger);">{{ "%.3f"|format(due_ventes.total) }} DT</span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="text-end" style="font-weight:700;color:var(--danger);">
+                            {{ "%.3f"|format(c.total_du) }} DT
+                        </td>
+                        <td>
+                            <a href="{{ url_for('detail_client', id=c.id) }}"
+                               class="btn btn-sm btn-outline-secondary btn-icon" title="Voir client">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" class="text-end" style="font-weight:700;">Total</td>
+                        <td class="text-end" style="font-weight:700;color:var(--danger);">
+                            {{ "%.3f"|format(total_du_clients) }} DT
+                        </td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+            {% else %}
+            <div class="empty-state" style="padding:30px;">
+                <i class="bi bi-check-circle" style="color:var(--success);font-size:2rem;"></i>
+                <p style="margin-top:8px;color:var(--success);">Aucune créance client en cours</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ── Dettes fournisseurs ── -->
+    <div class="col-lg-6">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-building" style="color:var(--accent);"></i>
+                Dettes fournisseurs
+                {% if fournisseurs_avec_dette %}
+                <span class="badge-stock-rupture ms-2" style="font-size:0.72rem;">{{ fournisseurs_avec_dette|length }}</span>
+                {% endif %}
+            </div>
+            {% if fournisseurs_avec_dette %}
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Fournisseur</th>
+                        <th class="text-end">Achats non soldés</th>
+                        <th class="text-end">Total dû</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in fournisseurs_avec_dette|sort(attribute='total_du', reverse=True) %}
+                    {% set nb_achats = f.achats|selectattr('reste_a_payer', 'gt', 0)|list|length %}
+                    <tr>
+                        <td style="font-weight:600;">{{ f.nom }}
+                            {% if f.telephone %}<br><span style="font-size:0.75rem;color:var(--text-muted);">{{ f.telephone }}</span>{% endif %}
+                        </td>
+                        <td class="text-end" style="font-size:0.85rem;color:var(--text-muted);">
+                            {{ nb_achats }} achat(s)
+                        </td>
+                        <td class="text-end" style="font-weight:700;color:#f59e0b;">
+                            {{ "%.3f"|format(f.total_du) }} DT
+                        </td>
+                        <td>
+                            <a href="{{ url_for('detail_fournisseur', id=f.id) }}"
+                               class="btn btn-sm btn-outline-secondary btn-icon" title="Voir fournisseur">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="2" class="text-end" style="font-weight:700;">Total</td>
+                        <td class="text-end" style="font-weight:700;color:#f59e0b;">
+                            {{ "%.3f"|format(total_du_fournisseurs) }} DT
+                        </td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+            {% else %}
+            <div class="empty-state" style="padding:30px;">
+                <i class="bi bi-check-circle" style="color:var(--success);font-size:2rem;"></i>
+                <p style="margin-top:8px;color:var(--success);">Aucune dette fournisseur en cours</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ── Ventes impayées détail ── -->
+    {% if ventes_impayees %}
+    <div class="col-12">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-cart-x" style="color:var(--danger);"></i>
+                Ventes non soldées
+            </div>
+            <table class="table mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Date</th>
+                        <th>Client</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Payé</th>
+                        <th class="text-end">Reste</th>
+                        <th>Statut</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in ventes_impayees %}
+                    <tr>
+                        <td style="color:var(--text-muted);">#{{ v.id }}</td>
+                        <td>{{ v.date_vente.strftime('%d/%m/%Y') }}</td>
+                        <td>
+                            {% if v.client %}
+                            <a href="{{ url_for('detail_client', id=v.client.id) }}"
+                               style="color:var(--accent);text-decoration:none;font-weight:600;">
+                                {{ v.client.nom }}
+                            </a>
+                            {% else %}
+                            <span style="color:var(--text-muted);">Anonyme</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">{{ "%.3f"|format(v.total_ttc) }} DT</td>
+                        <td class="text-end" style="color:var(--success);">{{ "%.3f"|format(v.montant_paye) }} DT</td>
+                        <td class="text-end" style="font-weight:700;color:var(--danger);">{{ "%.3f"|format(v.reste_a_payer) }} DT</td>
+                        <td>
+                            {% if v.statut_paiement == 'partiel' %}
+                            <span class="badge-stock-low">Partiel</span>
+                            {% else %}
+                            <span class="badge-stock-rupture">Impayé</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('detail_vente', id=v.id) }}"
+                               class="btn btn-sm btn-outline-secondary btn-icon" title="Voir vente">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ── Achats impayés détail ── -->
+    {% if achats_impaises %}
+    <div class="col-12">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-box-seam" style="color:#f59e0b;"></i>
+                Achats non soldés
+            </div>
+            <table class="table mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Date</th>
+                        <th>Produit</th>
+                        <th>Fournisseur</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Payé</th>
+                        <th class="text-end">Reste</th>
+                        <th>Statut</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in achats_impaises %}
+                    <tr>
+                        <td style="color:var(--text-muted);">#{{ a.id }}</td>
+                        <td>{{ a.date_achat.strftime('%d/%m/%Y') }}</td>
+                        <td style="font-weight:600;">{{ op_badge_val(a.produit.operateur, a.produit.valeur) }}</td>
+                        <td>
+                            {% if a.fournisseur %}
+                            <a href="{{ url_for('detail_fournisseur', id=a.fournisseur.id) }}"
+                               style="color:var(--accent);text-decoration:none;">{{ a.fournisseur.nom }}</a>
+                            {% else %}
+                            <span style="color:var(--text-muted);">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">{{ "%.3f"|format(a.total_achat) }} DT</td>
+                        <td class="text-end" style="color:var(--success);">{{ "%.3f"|format(a.montant_paye) }} DT</td>
+                        <td class="text-end" style="font-weight:700;color:#f59e0b;">{{ "%.3f"|format(a.reste_a_payer) }} DT</td>
+                        <td>
+                            {% if a.statut_paiement == 'partiel' %}
+                            <span class="badge-stock-low">Partiel</span>
+                            {% else %}
+                            <span class="badge-stock-rupture">Impayé</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('detail_achat', id=a.id) }}"
+                               class="btn btn-sm btn-outline-secondary btn-icon" title="Voir achat">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+</div>
+{% endblock %}

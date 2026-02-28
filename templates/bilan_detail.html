@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+{% block title %}Bilan {{ bilan.label_mois }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('bilan_list') }}" class="back-btn">
+            <i class="bi bi-arrow-left"></i> Retour aux bilans
+        </a>
+        <h1 class="page-title">
+            <i class="bi bi-calendar-month" style="color:var(--accent);"></i>
+            Bilan — {{ bilan.label_mois }}
+        </h1>
+        {% if bilan.note %}
+        <p class="page-subtitle">{{ bilan.note }}</p>
+        {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('bilan_form', id=bilan.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-pencil me-1"></i>Modifier
+        </a>
+        <form action="{{ url_for('supprimer_bilan', id=bilan.id) }}" method="POST"
+              onsubmit="return confirm('Supprimer ce bilan ?')">
+            <button type="submit" class="btn btn-outline-secondary"
+                    style="color:var(--danger);border-color:var(--danger);">
+                <i class="bi bi-trash me-1"></i>Supprimer
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="page-body">
+
+<!-- KPIs financiers -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid var(--accent);">
+            <div class="stat-label">CA du mois</div>
+            <div class="stat-value" style="color:var(--accent);">{{ "%.3f"|format(ca_mois) }} DT</div>
+            <div class="stat-sub">{{ ventes_mois|length }} vente(s)</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid var(--success);">
+            <div class="stat-label">Bénéfice brut</div>
+            <div class="stat-value" style="color:var(--success);">{{ "%.3f"|format(benefice_brut) }} DT</div>
+            <div class="stat-sub">Marges sur ventes</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid var(--danger);">
+            <div class="stat-label">Total charges</div>
+            <div class="stat-value" style="color:var(--danger);">{{ "%.3f"|format(total_charges) }} DT</div>
+            <div class="stat-sub">{{ bilan.lignes|length }} ligne(s)</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="stat-card" style="border-left:4px solid {% if benefice_net >= 0 %}var(--success){% else %}var(--danger){% endif %};">
+            <div class="stat-label">Bénéfice net</div>
+            <div class="stat-value" style="color:{% if benefice_net >= 0 %}var(--success){% else %}var(--danger){% endif %};">
+                {{ "%.3f"|format(benefice_net) }} DT
+            </div>
+            <div class="stat-sub">Brut − Charges</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+
+    <!-- Détail des charges -->
+    <div class="col-lg-7">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-list-ul" style="color:var(--accent);"></i> Détail des charges
+            </div>
+            {% if bilan.lignes %}
+            <table class="table mb-0" style="font-size:0.85rem;">
+                <thead>
+                    <tr>
+                        <th>Catégorie</th>
+                        <th>Libellé</th>
+                        <th class="text-end">Montant</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set cat_labels = {'charge_fixe': 'Charge fixe', 'salaire': 'Salaire', 'pret': 'Prêt / Emprunt', 'autre': 'Autre'} %}
+                    {% set cat_colors = {'charge_fixe': 'var(--text-muted)', 'salaire': 'var(--accent)', 'pret': '#f59e0b', 'autre': 'var(--text-muted)'} %}
+                    {% for cat, lignes in charges_par_cat.items() %}
+                        {% for l in lignes %}
+                        <tr>
+                            <td>
+                                <span style="font-size:0.75rem;padding:2px 7px;border-radius:10px;
+                                            background:#f0f0f0;color:{{ cat_colors.get(cat, '#666') }};">
+                                    {{ cat_labels.get(cat, cat) }}
+                                </span>
+                            </td>
+                            <td style="font-weight:500;">{{ l.libelle }}</td>
+                            <td class="text-end" style="font-weight:700;color:var(--danger);">
+                                {{ "%.3f"|format(l.montant) }} DT
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        <tr style="background:#fafafa;">
+                            <td></td>
+                            <td style="font-size:0.78rem;color:var(--text-muted);">
+                                Sous-total {{ cat_labels.get(cat, cat) }}
+                            </td>
+                            <td class="text-end" style="font-size:0.82rem;font-weight:600;color:var(--danger);">
+                                {{ "%.3f"|format(lignes|sum(attribute='montant')) }} DT
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="2" class="text-end" style="font-weight:700;">Total charges</td>
+                        <td class="text-end" style="font-weight:700;font-size:1rem;color:var(--danger);">
+                            {{ "%.3f"|format(total_charges) }} DT
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+            {% else %}
+            <div style="padding:24px;text-align:center;color:var(--text-muted);">
+                <i class="bi bi-list-ul" style="font-size:1.5rem;"></i>
+                <p class="mb-0 mt-2">Aucune charge enregistrée.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Récap financier + prise en poche -->
+    <div class="col-lg-5">
+        <!-- Récap -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <i class="bi bi-calculator" style="color:var(--accent);"></i> Résumé financier
+            </div>
+            <div class="card-body" style="padding:18px;">
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">CA du mois</span>
+                        <span style="font-weight:600;">{{ "%.3f"|format(ca_mois) }} DT</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Bénéfice brut (marges)</span>
+                        <span style="color:var(--success);font-weight:600;">+ {{ "%.3f"|format(benefice_brut) }} DT</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Total charges</span>
+                        <span style="color:var(--danger);font-weight:600;">− {{ "%.3f"|format(total_charges) }} DT</span>
+                    </div>
+                    <hr style="margin:4px 0;border-color:var(--border);">
+                    <div style="display:flex;justify-content:space-between;font-size:1rem;font-weight:700;
+                                padding:10px;border-radius:8px;
+                                background:{% if benefice_net >= 0 %}#f0fdf4{% else %}#fef2f2{% endif %};">
+                        <span>Bénéfice net</span>
+                        <span style="color:{% if benefice_net >= 0 %}var(--success){% else %}var(--danger){% endif %};">
+                            {{ "%.3f"|format(benefice_net) }} DT
+                        </span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.88rem;">
+                        <span style="color:var(--text-muted);">Déjà retiré (poche)</span>
+                        <span style="color:var(--accent);font-weight:600;">− {{ "%.3f"|format(bilan.pris_en_poche) }} DT</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:0.95rem;font-weight:700;
+                                padding:10px;border-radius:8px;
+                                background:{% if disponible >= 0 %}#eff6ff{% else %}#fef2f2{% endif %};">
+                        <span>Disponible</span>
+                        <span style="color:{% if disponible >= 0 %}var(--accent){% else %}var(--danger){% endif %};">
+                            {{ "%.3f"|format(disponible) }} DT
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prise en poche -->
+        {% if disponible > 0 %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <i class="bi bi-wallet2" style="color:var(--success);"></i> Prendre en poche
+            </div>
+            <div class="card-body" style="padding:16px;">
+                <form action="{{ url_for('bilan_prise_en_poche', id=bilan.id) }}" method="POST">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-8">
+                            <label class="form-label" style="font-size:0.78rem;">
+                                Montant (max {{ "%.3f"|format(disponible) }} DT)
+                            </label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" class="form-control" name="montant"
+                                       id="priseEnPocheMontant"
+                                       step="0.001" min="0.001" max="{{ disponible }}"
+                                       placeholder="0.000" required>
+                                <span class="input-group-text">DT</span>
+                            </div>
+                        </div>
+                        <div class="col-4 d-flex gap-1 flex-column">
+                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                    onclick="document.getElementById('priseEnPocheMontant').value='{{ disponible }}'">
+                                Tout retirer
+                            </button>
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <i class="bi bi-wallet2 me-1"></i>Retirer
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% elif bilan.pris_en_poche > 0 %}
+        <div class="p-3 rounded mb-3" style="background:#f0fdf4;border:1px solid #bbf7d0;">
+            <i class="bi bi-check-circle" style="color:var(--success);"></i>
+            <strong style="color:var(--success);">{{ "%.3f"|format(bilan.pris_en_poche) }} DT retirés</strong>
+            — bénéfice entièrement pris en poche.
+        </div>
+        {% endif %}
+
+        <!-- Ventes du mois (résumé) -->
+        {% if ventes_mois %}
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-receipt" style="color:var(--accent);"></i>
+                Ventes du mois <span style="color:var(--text-muted);font-size:0.8rem;">({{ ventes_mois|length }})</span>
+            </div>
+            <div class="card-body" style="padding:12px 16px;font-size:0.82rem;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                    <span style="color:var(--text-muted);">CA total</span>
+                    <span style="font-weight:600;">{{ "%.3f"|format(ca_mois) }} DT</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                    <span style="color:var(--text-muted);">Marge totale</span>
+                    <span style="font-weight:600;color:var(--success);">{{ "%.3f"|format(benefice_brut) }} DT</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;">
+                    <span style="color:var(--text-muted);">Non soldées</span>
+                    {% set ns = ventes_mois|selectattr('statut_paiement', 'ne', 'complet')|list|length %}
+                    <span style="font-weight:600;color:{% if ns > 0 %}var(--danger){% else %}var(--success){% endif %};">
+                        {{ ns }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+</div>
+{% endblock %}

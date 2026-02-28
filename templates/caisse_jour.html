@@ -1,0 +1,333 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge_compact, mode_badge %}
+{% block title %}Caisse du jour{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-safe" style="color:var(--accent);margin-right:8px;"></i>Caisse — {{ jour.strftime('%A %d %B %Y') }}</h1>
+        <p class="page-subtitle">Ouverture → Mouvements → Clôture</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <a href="{{ url_for('caisse_jour', jour=jour_precedent) }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+        {% if jour == aujourd_hui %}
+        <span class="btn btn-primary btn-sm" style="pointer-events:none;">Aujourd'hui</span>
+        {% else %}
+        <a href="{{ url_for('caisse_jour') }}" class="btn btn-outline-secondary btn-sm">Aujourd'hui</a>
+        {% endif %}
+        {% if peut_aller_demain %}
+        <a href="{{ url_for('caisse_jour', jour=jour_suivant) }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+        {% else %}
+        <span class="btn btn-outline-secondary btn-sm disabled"><i class="bi bi-chevron-right"></i></span>
+        {% endif %}
+        <span style="width:1px;height:24px;background:var(--border);margin:0 4px;"></span>
+        <a href="{{ url_for('nouvelle_vente') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus me-1"></i>Vente</a>
+        <a href="{{ url_for('nouvel_achat') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Achat</a>
+    </div>
+</div>
+
+<div class="page-body">
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SOLDE D'OUVERTURE (début de journée)                                -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);font-weight:700;margin-bottom:8px;">
+    <i class="bi bi-sunrise me-1"></i>Solde d'ouverture (avant {{ jour.strftime('%d/%m/%Y') }})
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:12px 16px;border-radius:8px;background:#f8f9fa;border:1px solid var(--border);">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-cash-coin me-1"></i>Espèces
+            </div>
+            <div style="font-size:1.2rem;font-weight:800;color:{% if ouv_espece >= 0 %}var(--success){% else %}var(--danger){% endif %};">
+                {{ "%.3f"|format(ouv_espece) }} DT
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:12px 16px;border-radius:8px;background:#f8f9fa;border:1px solid var(--border);">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-file-earmark-text me-1"></i>Chèques
+            </div>
+            <div style="font-size:1.2rem;font-weight:800;color:#6366f1;">
+                {{ "%.3f"|format(ouv_cheque) }} DT
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:12px 16px;border-radius:8px;background:#f8f9fa;border:1px solid var(--border);">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-bank me-1"></i>Banque
+            </div>
+            <div style="font-size:1.2rem;font-weight:800;color:#0ea5e9;">
+                {{ "%.3f"|format(ouv_virement) }} DT
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:12px 16px;border-radius:8px;background:#eef2ff;border:1px solid #c7d2fe;">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-wallet2 me-1"></i>Total ouverture
+            </div>
+            <div style="font-size:1.2rem;font-weight:800;color:var(--accent);">
+                {{ "%.3f"|format(ouv_global) }} DT
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- MOUVEMENTS DU JOUR                                                  -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);font-weight:700;margin-bottom:8px;">
+    <i class="bi bi-arrow-left-right me-1"></i>Mouvements du jour
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card" style="border-left:4px solid var(--accent);">
+            <div class="stat-label"><i class="bi bi-receipt me-1"></i>CA du jour</div>
+            <div class="stat-value" style="color:var(--accent);">{{ "%.3f"|format(ca_jour) }} DT</div>
+            <div class="stat-sub">{{ ventes_jour|length }} vente(s)</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card" style="border-left:4px solid var(--success);">
+            <div class="stat-label"><i class="bi bi-graph-up-arrow me-1"></i>Marge du jour</div>
+            <div class="stat-value" style="color:var(--success);">{{ "%.3f"|format(marge_jour) }} DT</div>
+            <div class="stat-sub">bénéfice brut</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card" style="border-left:4px solid var(--success);">
+            <div class="stat-label"><i class="bi bi-arrow-down-circle me-1"></i>Total entrées</div>
+            <div class="stat-value" style="color:var(--success);">+{{ "%.3f"|format(total_entrees) }} DT</div>
+            <div class="stat-sub">reçu (tous modes)</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card" style="border-left:4px solid var(--danger);">
+            <div class="stat-label"><i class="bi bi-arrow-up-circle me-1"></i>Total sorties</div>
+            <div class="stat-value" style="color:var(--danger);">−{{ "%.3f"|format(total_sorties) }} DT</div>
+            <div class="stat-sub">décaissé (tous modes)</div>
+        </div>
+    </div>
+</div>
+
+<!-- Détail entrées / sorties -->
+<div class="row g-3 mb-3">
+    <!-- ENTRÉES -->
+    <div class="col-lg-6">
+        <div class="card" style="border-left:4px solid var(--success);">
+            <div class="card-header">
+                <i class="bi bi-arrow-down-circle" style="color:var(--success);"></i>
+                Entrées détaillées
+                <span style="font-weight:800;margin-left:auto;color:var(--success);">{{ "%.3f"|format(total_entrees) }} DT</span>
+            </div>
+            <div class="card-body" style="padding:16px;">
+                <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-cash-coin me-1" style="color:var(--success);"></i>Ventes espèces</td>
+                        <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(entrees_espece_ventes) }} DT</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-cash-stack me-1" style="color:var(--success);"></i>Dettes clients espèces</td>
+                        <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(entrees_espece_dettes_clients) }} DT</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid var(--border);background:#f8f9fa;">
+                        <td style="padding:7px 0;font-weight:700;">Total espèces</td>
+                        <td class="text-end" style="font-weight:800;color:var(--success);">{{ "%.3f"|format(total_entrees_espece) }} DT</td>
+                    </tr>
+                    {% if entrees_cheque > 0 %}
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-file-earmark-text me-1" style="color:#6366f1;"></i>Chèques reçus</td>
+                        <td class="text-end" style="font-weight:600;color:#6366f1;">{{ "%.3f"|format(entrees_cheque) }} DT</td>
+                    </tr>
+                    {% endif %}
+                    {% if entrees_virement > 0 %}
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-bank me-1" style="color:#0ea5e9;"></i>Virements reçus</td>
+                        <td class="text-end" style="font-weight:600;color:#0ea5e9;">{{ "%.3f"|format(entrees_virement) }} DT</td>
+                    </tr>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+    <!-- SORTIES -->
+    <div class="col-lg-6">
+        <div class="card" style="border-left:4px solid var(--danger);">
+            <div class="card-header">
+                <i class="bi bi-arrow-up-circle" style="color:var(--danger);"></i>
+                Sorties détaillées
+                <span style="font-weight:800;margin-left:auto;color:var(--danger);">{{ "%.3f"|format(total_sorties) }} DT</span>
+            </div>
+            <div class="card-body" style="padding:16px;">
+                <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-building me-1" style="color:var(--danger);"></i>Achats espèces</td>
+                        <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(sorties_espece_achats) }} DT</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-cash-stack me-1" style="color:var(--danger);"></i>Dettes fourn. espèces</td>
+                        <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(sorties_espece_dettes_fourn) }} DT</td>
+                    </tr>
+                    <tr style="border-bottom:1px solid var(--border);background:#f8f9fa;">
+                        <td style="padding:7px 0;font-weight:700;">Total espèces</td>
+                        <td class="text-end" style="font-weight:800;color:var(--danger);">{{ "%.3f"|format(total_sorties_espece) }} DT</td>
+                    </tr>
+                    {% if sorties_cheque > 0 %}
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-file-earmark-text me-1" style="color:#6366f1;"></i>Chèques émis</td>
+                        <td class="text-end" style="font-weight:600;color:#6366f1;">{{ "%.3f"|format(sorties_cheque) }} DT</td>
+                    </tr>
+                    {% endif %}
+                    {% if sorties_virement > 0 %}
+                    <tr style="border-bottom:1px solid var(--border);">
+                        <td style="padding:7px 0;"><i class="bi bi-bank me-1" style="color:#0ea5e9;"></i>Virements émis</td>
+                        <td class="text-end" style="font-weight:600;color:#0ea5e9;">{{ "%.3f"|format(sorties_virement) }} DT</td>
+                    </tr>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- SOLDE DE CLÔTURE (fin de journée)                                   -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);font-weight:700;margin-bottom:8px;">
+    <i class="bi bi-sunset me-1"></i>Solde de clôture (fin {{ jour.strftime('%d/%m/%Y') }})
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:14px 16px;border-radius:8px;
+                    background:{% if cloture_espece >= 0 %}#f0fdf4{% else %}#fef2f2{% endif %};
+                    border:2px solid {% if cloture_espece >= 0 %}#bbf7d0{% else %}#fecaca{% endif %};">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-cash-coin me-1"></i>Espèces
+            </div>
+            <div style="font-size:1.3rem;font-weight:900;color:{% if cloture_espece >= 0 %}var(--success){% else %}var(--danger){% endif %};">
+                {{ "%.3f"|format(cloture_espece) }} DT
+            </div>
+            <div style="font-size:0.68rem;color:var(--text-muted);">
+                {{ "%.3f"|format(ouv_espece) }}
+                {% if solde_espece >= 0 %}+ {{ "%.3f"|format(solde_espece) }}{% else %}− {{ "%.3f"|format(solde_espece|abs) }}{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:14px 16px;border-radius:8px;background:#f0f0ff;border:1px solid #c7d2fe;">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-file-earmark-text me-1"></i>Chèques
+            </div>
+            <div style="font-size:1.3rem;font-weight:900;color:#6366f1;">
+                {{ "%.3f"|format(cloture_cheque) }} DT
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:14px 16px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-bank me-1"></i>Banque
+            </div>
+            <div style="font-size:1.3rem;font-weight:900;color:#0ea5e9;">
+                {{ "%.3f"|format(cloture_virement) }} DT
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div style="padding:14px 16px;border-radius:8px;
+                    background:{% if cloture_global >= 0 %}#eef2ff{% else %}#fef2f2{% endif %};
+                    border:2px solid {% if cloture_global >= 0 %}#c7d2fe{% else %}#fecaca{% endif %};">
+            <div style="font-size:0.65rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;letter-spacing:.5px;">
+                <i class="bi bi-wallet2 me-1"></i>Total clôture
+            </div>
+            <div style="font-size:1.3rem;font-weight:900;color:{% if cloture_global >= 0 %}var(--accent){% else %}var(--danger){% endif %};">
+                {{ "%.3f"|format(cloture_global) }} DT
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- DÉTAIL OPÉRATIONS                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="row g-3">
+    {% if ventes_jour %}
+    <div class="col-lg-6">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-receipt" style="color:var(--accent);"></i>
+                Ventes du jour
+                <span class="badge bg-primary bg-opacity-10 text-primary ms-2" style="font-size:0.72rem;">{{ ventes_jour|length }}</span>
+            </div>
+            <table class="table mb-0" style="font-size:0.82rem;">
+                <thead>
+                    <tr><th>#</th><th>Heure</th><th>Client</th><th class="text-end">Total</th><th>Mode</th></tr>
+                </thead>
+                <tbody>
+                    {% for v in ventes_jour %}
+                    <tr>
+                        <td><a href="{{ url_for('detail_vente', id=v.id) }}" style="color:var(--accent);text-decoration:none;">#{{ v.id }}</a></td>
+                        <td>{{ v.date_vente.strftime('%H:%M') }}</td>
+                        <td>{% if v.client %}{{ v.client.nom }}{% else %}<span style="color:var(--text-muted);">—</span>{% endif %}</td>
+                        <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(v.total_ttc) }}</td>
+                        <td>{{ mode_badge(v.mode_paiement) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if achats_jour %}
+    <div class="col-lg-6">
+        <div class="table-card">
+            <div class="card-header">
+                <i class="bi bi-box-seam" style="color:#f59e0b;"></i>
+                Achats du jour
+                <span class="badge bg-warning bg-opacity-10 text-warning ms-2" style="font-size:0.72rem;">{{ achats_jour|length }}</span>
+            </div>
+            <table class="table mb-0" style="font-size:0.82rem;">
+                <thead>
+                    <tr><th>#</th><th>Produit</th><th>Fourn.</th><th class="text-end">Total</th><th>Mode</th></tr>
+                </thead>
+                <tbody>
+                    {% for a in achats_jour %}
+                    <tr>
+                        <td><a href="{{ url_for('detail_achat', id=a.id) }}" style="color:var(--accent);text-decoration:none;">#{{ a.id }}</a></td>
+                        <td>{{ op_badge_compact(a.produit.operateur, a.produit.valeur, a.quantite) }}</td>
+                        <td style="font-size:0.78rem;">{% if a.fournisseur %}{{ a.fournisseur.nom }}{% else %}—{% endif %}</td>
+                        <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(a.total_achat) }}</td>
+                        <td>{{ mode_badge(a.mode_paiement) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if not ventes_jour and not achats_jour %}
+    <div class="col-12">
+        <div class="empty-state" style="padding:40px;">
+            <i class="bi bi-calendar-x" style="font-size:2rem;color:var(--text-muted);"></i>
+            <p style="margin-top:10px;color:var(--text-muted);">Aucun mouvement pour cette journée</p>
+            <div class="d-flex gap-2 justify-content-center mt-2">
+                <a href="{{ url_for('nouvelle_vente') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus me-1"></i>Nouvelle vente</a>
+                <a href="{{ url_for('nouvel_achat') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down me-1"></i>Nouvel achat</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+</div>
+{% endblock %}

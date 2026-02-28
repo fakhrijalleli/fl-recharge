@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge_compact %}
+{% block title %}Ventes{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Ventes</h1>
+        {% if jour_actif %}
+            {% if jour_actif == aujourd_hui %}
+                <p class="page-subtitle">Aujourd'hui · {{ ventes|length }} transaction(s)</p>
+            {% else %}
+                <p class="page-subtitle">{{ jour_actif.strftime('%A %d %B %Y') }} · {{ ventes|length }} transaction(s)</p>
+            {% endif %}
+        {% else %}
+            <p class="page-subtitle">{{ ventes|length }} transaction(s) sur la période</p>
+        {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('export_ventes_csv') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-download me-1"></i>CSV
+        </a>
+        <a href="{{ url_for('nouvelle_vente') }}" class="btn btn-primary">
+            <i class="bi bi-plus me-1"></i>Nouvelle vente
+        </a>
+    </div>
+</div>
+
+<div class="page-body">
+
+    <!-- Navigation par jour -->
+    {% if jour_actif %}
+    <div class="day-nav mb-3">
+        <a href="{{ url_for('ventes', jour=jour_precedent) }}" class="day-nav-btn">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+
+        <div class="day-nav-center">
+            <span class="day-nav-label">
+                {% if jour_actif == aujourd_hui %}
+                    Aujourd'hui
+                {% elif (aujourd_hui - jour_actif).days == 1 %}
+                    Hier
+                {% else %}
+                    {{ jour_actif.strftime('%d/%m/%Y') }}
+                {% endif %}
+            </span>
+            {% if jour_actif != aujourd_hui %}
+            <a href="{{ url_for('ventes') }}" class="day-nav-today">
+                Revenir à aujourd'hui
+            </a>
+            {% endif %}
+        </div>
+
+        <a href="{{ url_for('ventes', jour=jour_suivant) }}"
+           class="day-nav-btn {% if not peut_aller_demain %}disabled{% endif %}">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Filtre période (mode avancé, toggle) -->
+    <div class="mb-3">
+        <button class="btn btn-outline-secondary btn-sm" type="button"
+                data-bs-toggle="collapse" data-bs-target="#filtreAvance"
+                aria-expanded="{{ 'true' if date_debut or date_fin else 'false' }}">
+            <i class="bi bi-funnel me-1"></i>Filtrer par période
+            {% if date_debut or date_fin %}<span class="ms-1" style="color:var(--accent);">●</span>{% endif %}
+        </button>
+        {% if date_debut or date_fin %}
+        <a href="{{ url_for('ventes') }}" class="btn btn-outline-secondary btn-sm ms-1">
+            <i class="bi bi-x me-1"></i>Réinitialiser
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="collapse {% if date_debut or date_fin %}show{% endif %} mb-3" id="filtreAvance">
+        <form method="GET" class="d-flex align-items-center gap-2 flex-wrap p-3 rounded"
+              style="background:#f8fafc;border:1px solid var(--border);">
+            <span style="font-size:0.83rem;color:var(--text-muted);">Du</span>
+            <input type="date" class="form-control" name="date_debut" value="{{ date_debut or '' }}"
+                   style="width:150px;font-size:0.85rem;">
+            <span style="font-size:0.83rem;color:var(--text-muted);">au</span>
+            <input type="date" class="form-control" name="date_fin" value="{{ date_fin or '' }}"
+                   style="width:150px;font-size:0.85rem;">
+            <button type="submit" class="btn btn-primary btn-sm">Appliquer</button>
+        </form>
+    </div>
+
+    <!-- Résumé du jour (si mode jour) -->
+    {% if jour_actif and ventes %}
+    <div class="d-flex gap-3 mb-3 flex-wrap">
+        <div class="kpi-mini">
+            <span class="kpi-mini-label">CA</span>
+            <span class="kpi-mini-value accent">{{ "%.3f"|format(ventes|sum(attribute='total_ttc')) }} DT</span>
+        </div>
+        <div class="kpi-mini">
+            <span class="kpi-mini-label">Marge</span>
+            <span class="kpi-mini-value success">+{{ "%.3f"|format(ventes|sum(attribute='total_marge')) }} DT</span>
+        </div>
+        <div class="kpi-mini">
+            <span class="kpi-mini-label">Transactions</span>
+            <span class="kpi-mini-value">{{ ventes|length }}</span>
+        </div>
+        <div class="kpi-mini">
+            <span class="kpi-mini-label">Articles vendus</span>
+            <span class="kpi-mini-value">
+                {% set total_articles = namespace(n=0) %}
+                {% for v in ventes %}{% for l in v.lignes %}{% set total_articles.n = total_articles.n + l.quantite %}{% endfor %}{% endfor %}
+                {{ total_articles.n }}
+            </span>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if ventes %}
+    <div class="table-card">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>{{ 'Heure' if jour_actif else 'Date' }}</th>
+                    <th>Produits</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Marge</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in ventes %}
+                <tr>
+                    <td style="color:var(--text-muted);font-size:0.8rem;">#{{ v.id }}</td>
+                    <td>
+                        {% if jour_actif %}
+                            <span style="font-weight:500;">{{ v.date_vente.strftime('%H:%M') }}</span>
+                        {% else %}
+                            <span style="font-weight:500;">{{ v.date_vente.strftime('%d/%m/%Y') }}</span>
+                            <span style="color:var(--text-muted);font-size:0.8rem;margin-left:4px;">
+                                {{ v.date_vente.strftime('%H:%M') }}
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% for ligne in v.lignes %}{{ op_badge_compact(ligne.produit.operateur, ligne.produit.valeur, ligne.quantite) }}{% endfor %}
+                    </td>
+                    <td class="text-end" style="font-weight:600;">{{ "%.3f"|format(v.total_ttc) }} DT</td>
+                    <td class="text-end" style="color:var(--success);font-weight:500;">
+                        +{{ "%.3f"|format(v.total_marge) }} DT
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('detail_vente', id=v.id) }}"
+                           class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Détail">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        <form action="{{ url_for('supprimer_vente', id=v.id) }}" method="POST"
+                              class="d-inline"
+                              onsubmit="return confirm('Annuler cette vente ? Le stock sera restauré.')">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary btn-icon"
+                                    title="Annuler"
+                                    style="color:var(--danger);border-color:var(--danger);">
+                                <i class="bi bi-x-circle"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <td colspan="3" class="text-end" style="color:var(--text-muted);">
+                    Total {{ ventes|length }} vente(s)
+                </td>
+                <td class="text-end" style="font-weight:700;">
+                    {{ "%.3f"|format(ventes|sum(attribute='total_ttc')) }} DT
+                </td>
+                <td class="text-end" style="color:var(--success);font-weight:700;">
+                    +{{ "%.3f"|format(ventes|sum(attribute='total_marge')) }} DT
+                </td>
+                <td></td>
+            </tfoot>
+        </table>
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-receipt"></i>
+        {% if jour_actif %}
+            {% if jour_actif == aujourd_hui %}
+                <p>Aucune vente aujourd'hui pour l'instant.</p>
+            {% else %}
+                <p>Aucune vente le {{ jour_actif.strftime('%d/%m/%Y') }}.</p>
+            {% endif %}
+        {% else %}
+            <p>Aucune vente sur cette période.</p>
+        {% endif %}
+        <a href="{{ url_for('nouvelle_vente') }}" class="btn btn-primary">
+            <i class="bi bi-plus me-1"></i>Enregistrer une vente
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

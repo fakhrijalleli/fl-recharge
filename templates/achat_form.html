@@ -1,0 +1,393 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import op_badge_val, stock_badge %}
+{% block title %}{{ action }} achat{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('achats') }}" class="back-btn">
+            <i class="bi bi-arrow-left"></i> Retour aux achats
+        </a>
+        <h1 class="page-title">{{ action }} achat{% if achat %} #{{ achat.id }}{% endif %}</h1>
+    </div>
+</div>
+
+<div class="page-body">
+
+{% if achat %}
+{# ── MODE ÉDITION : un seul produit ── #}
+<div class="row justify-content-center">
+    <div class="col-lg-5 col-md-7">
+        <div class="card">
+            <div class="card-body" style="padding:24px;">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="fournisseur_id" class="form-label">
+                            <i class="bi bi-building" style="color:var(--accent);"></i> Fournisseur
+                        </label>
+                        <select class="form-select" id="fournisseur_id" name="fournisseur_id">
+                            <option value="">— Sans fournisseur —</option>
+                            {% for f in fournisseurs %}
+                            <option value="{{ f.id }}" {% if achat.fournisseur_id == f.id %}selected{% endif %}>
+                                {{ f.nom }}{% if f.telephone %} — {{ f.telephone }}{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="produit_id" class="form-label">Produit</label>
+                        <select class="form-select" id="produit_id" name="produit_id" required>
+                            {% for p in produits %}
+                            <option value="{{ p.id }}" data-achat="{{ p.prix_achat }}" data-stock="{{ p.stock }}"
+                                    {% if p.id == achat.produit_id %}selected{% endif %}>
+                                {{ p.operateur }} — {{ p.valeur }} DT (stock: {{ p.stock }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Quantité</label>
+                            <input type="number" class="form-control" name="quantite"
+                                   min="1" value="{{ achat.quantite }}" required id="editQte">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Prix achat unit. (DT)</label>
+                            <input type="number" class="form-control" name="prix_achat_unitaire"
+                                   step="0.001" min="0" value="{{ '%.3f'|format(achat.prix_achat_unitaire) }}" required id="editPrix">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Note <span style="color:var(--text-muted);font-weight:400;">(optionnel)</span></label>
+                        <input type="text" class="form-control" name="note" value="{{ achat.note or '' }}">
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('achats') }}" class="btn btn-outline-secondary">Annuler</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check me-1"></i>Modifier l'achat
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% else %}
+{# ── MODE CRÉATION : grille multi-produits ── #}
+<form method="POST" id="achatForm">
+
+<!-- Fournisseur + mode paiement + total -->
+<div class="row g-3 mb-3">
+    <div class="col-md-5">
+        <div class="card h-100">
+            <div class="card-body" style="padding:16px;">
+                <label class="form-label">
+                    <i class="bi bi-building" style="color:var(--accent);"></i> Fournisseur
+                    <span style="color:var(--text-muted);font-weight:400;font-size:0.78rem;">(optionnel)</span>
+                </label>
+                <select class="form-select" id="fournisseurSelect" name="fournisseur_id">
+                    <option value="">— Sans fournisseur —</option>
+                    {% for f in fournisseurs %}
+                    <option value="{{ f.id }}" {% if request.args.get('fournisseur') == f.id|string %}selected{% endif %}>
+                        {{ f.nom }}{% if f.telephone %} — {{ f.telephone }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                <div id="fournisseurPrixInfo" style="font-size:0.75rem;color:var(--text-muted);margin-top:6px;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body" style="padding:16px;">
+                <label class="form-label">
+                    <i class="bi bi-credit-card" style="color:var(--accent);"></i> Mode de paiement
+                </label>
+                <div class="d-flex gap-2 mt-1">
+                    <label class="mode-pay-btn flex-fill">
+                        <input type="radio" name="mode_paiement" value="espece" checked class="d-none mode-pay-radio">
+                        <div class="mode-pay-card active">
+                            <i class="bi bi-cash-coin"></i><span>Espèces</span>
+                        </div>
+                    </label>
+                    <label class="mode-pay-btn flex-fill">
+                        <input type="radio" name="mode_paiement" value="cheque" class="d-none mode-pay-radio">
+                        <div class="mode-pay-card">
+                            <i class="bi bi-file-earmark-text"></i><span>Chèque</span>
+                        </div>
+                    </label>
+                    <label class="mode-pay-btn flex-fill">
+                        <input type="radio" name="mode_paiement" value="virement" class="d-none mode-pay-radio">
+                        <div class="mode-pay-card">
+                            <i class="bi bi-bank"></i><span>Virement</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card h-100" style="background:var(--sidebar-bg);color:#fff;">
+            <div class="card-body text-center" style="padding:16px;">
+                <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:.8px;color:rgba(255,255,255,.5);">Total achat</div>
+                <div id="grandTotal" style="font-size:1.6rem;font-weight:800;">0.000 DT</div>
+                <div id="grandQteLabel" style="font-size:0.72rem;color:rgba(255,255,255,.4);margin-top:6px;">
+                    <span id="grandQte">0</span> article(s)
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Product grid table -->
+<div class="card mb-3">
+    <div class="card-header">
+        <i class="bi bi-grid-3x3-gap" style="color:var(--accent);"></i>
+        Sélection des produits à acheter
+        <span style="font-size:0.75rem;color:var(--text-muted);font-weight:400;margin-left:8px;">
+            Remplissez la quantité et le prix d'achat pour chaque produit
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table mb-0" style="font-size:0.85rem;" id="gridAchat">
+            <thead>
+                <tr>
+                    <th style="width:35%;">Produit</th>
+                    <th class="text-center" style="width:10%;">Stock actuel</th>
+                    <th class="text-center" style="width:12%;">Quantité</th>
+                    <th class="text-end" style="width:18%;">Prix achat unit.</th>
+                    <th class="text-end" style="width:18%;">Total ligne</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in produits %}
+                <tr class="product-row" data-id="{{ p.id }}" data-achat="{{ p.prix_achat }}" data-stock="{{ p.stock }}">
+                    <td>
+                        <input type="hidden" name="produit_id[]" value="{{ p.id }}">
+                        {{ op_badge_val(p.operateur, p.valeur) }}
+                    </td>
+                    <td class="text-center">{{ stock_badge(p.stock) }}</td>
+                    <td>
+                        <input type="number" class="form-control form-control-sm text-center grid-qty"
+                               name="quantite[]" min="0" value="0" style="font-weight:600;">
+                    </td>
+                    <td>
+                        <div class="input-group input-group-sm">
+                            <input type="number" class="form-control text-end grid-prix"
+                                   name="prix_achat_unitaire[]"
+                                   step="0.001" min="0"
+                                   value="{{ '%.3f'|format(p.prix_achat) }}"
+                                   data-default="{{ p.prix_achat }}">
+                            <span class="input-group-text" style="font-size:0.75rem;">DT</span>
+                        </div>
+                    </td>
+                    <td class="text-end grid-total" style="font-weight:600;">—</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Note -->
+<div class="card mb-3">
+    <div class="card-body" style="padding:12px 16px;">
+        <label class="form-label" style="font-size:0.85rem;">
+            <i class="bi bi-sticky" style="color:var(--text-muted);"></i> Note
+            <span style="color:var(--text-muted);font-weight:400;">(optionnel)</span>
+        </label>
+        <input type="text" class="form-control form-control-sm" name="note" placeholder="Lot, référence…">
+    </div>
+</div>
+
+<!-- Paiement -->
+<div class="card mb-3">
+    <div class="card-body" style="padding:16px;">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label">
+                    <i class="bi bi-cash-coin" style="color:var(--accent);"></i> Montant réglé
+                </label>
+                <div class="input-group">
+                    <input type="number" class="form-control" id="montantPaye"
+                           name="montant_paye" step="0.001" min="0"
+                           placeholder="Laisser vide = paiement complet">
+                    <span class="input-group-text">DT</span>
+                </div>
+                <div style="font-size:0.72rem;color:var(--text-muted);margin-top:3px;">
+                    Vide = soldé immédiatement. Montant partiel = dette fournisseur.
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Reste à payer</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="resteDisplay"
+                           readonly placeholder="—" style="background:#f9fafb;font-weight:700;">
+                    <span class="input-group-text">DT</span>
+                </div>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div id="statutBadge" style="font-size:0.82rem;padding:6px 0;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex justify-content-end gap-2">
+    <a href="{{ url_for('achats') }}" class="btn btn-outline-secondary">Annuler</a>
+    <button type="submit" class="btn btn-primary px-4">
+        <i class="bi bi-check me-1"></i>Valider l'achat
+    </button>
+</div>
+</form>
+{% endif %}
+</div>
+
+<style>
+.mode-pay-card {
+    display:flex;flex-direction:column;align-items:center;gap:4px;
+    padding:10px 6px;border-radius:8px;border:2px solid var(--border);
+    cursor:pointer;transition:all .15s;font-size:0.78rem;font-weight:600;color:var(--text-muted);
+}
+.mode-pay-card i { font-size:1.1rem; }
+.mode-pay-card.active { border-color:var(--accent);color:var(--accent);background:#eff6ff; }
+.mode-pay-btn { margin:0; }
+.product-row.has-qty { background:#f0fdf4; }
+.product-row .grid-qty:focus { background:#eff6ff; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% if not achat %}
+let FOURNISSEUR_PRIX = {};
+
+// Mode paiement toggle
+document.querySelectorAll('.mode-pay-radio').forEach(radio => {
+    radio.addEventListener('change', function() {
+        document.querySelectorAll('.mode-pay-card').forEach(c => c.classList.remove('active'));
+        this.parentElement.querySelector('.mode-pay-card').classList.add('active');
+    });
+});
+
+// Fournisseur prix loading
+document.getElementById('fournisseurSelect').addEventListener('change', function() {
+    const fId = this.value;
+    const infoEl = document.getElementById('fournisseurPrixInfo');
+    if (!fId) {
+        FOURNISSEUR_PRIX = {};
+        infoEl.textContent = '';
+        applyFournisseurPrix();
+        return;
+    }
+    fetch(`/api/fournisseur/${fId}/prix`)
+        .then(r => r.json())
+        .then(data => {
+            FOURNISSEUR_PRIX = data;
+            const nb = Object.keys(data).length;
+            if (nb > 0) {
+                infoEl.innerHTML = `<i class="bi bi-check-circle" style="color:var(--success);"></i> <strong>${nb} prix</strong> négocié(s) appliqué(s)`;
+                infoEl.style.color = 'var(--success)';
+            } else {
+                infoEl.innerHTML = '<i class="bi bi-info-circle"></i> Aucun prix négocié — prix catalogue';
+                infoEl.style.color = '';
+            }
+            applyFournisseurPrix();
+        });
+});
+
+function applyFournisseurPrix() {
+    document.querySelectorAll('.product-row').forEach(row => {
+        const id = String(row.dataset.id);
+        const prixInput = row.querySelector('.grid-prix');
+        if (FOURNISSEUR_PRIX[id] !== undefined) {
+            prixInput.value = FOURNISSEUR_PRIX[id].toFixed(3);
+        } else {
+            prixInput.value = parseFloat(prixInput.dataset.default).toFixed(3);
+        }
+        recalcRow(row);
+    });
+    recalcTotaux();
+}
+
+function recalcRow(row) {
+    const qty = parseInt(row.querySelector('.grid-qty').value) || 0;
+    const prix = parseFloat(row.querySelector('.grid-prix').value) || 0;
+    const totalCell = row.querySelector('.grid-total');
+
+    if (qty > 0 && prix > 0) {
+        totalCell.textContent = (qty * prix).toFixed(3) + ' DT';
+        totalCell.style.color = '';
+        row.classList.add('has-qty');
+    } else {
+        totalCell.textContent = '—';
+        totalCell.style.color = 'var(--text-muted)';
+        row.classList.remove('has-qty');
+    }
+}
+
+function recalcTotaux() {
+    let grandTotal = 0, grandQte = 0;
+    document.querySelectorAll('.product-row').forEach(row => {
+        const qty = parseInt(row.querySelector('.grid-qty').value) || 0;
+        const prix = parseFloat(row.querySelector('.grid-prix').value) || 0;
+        if (qty > 0 && prix > 0) {
+            grandTotal += qty * prix;
+            grandQte += qty;
+        }
+    });
+    document.getElementById('grandTotal').textContent = grandTotal.toFixed(3) + ' DT';
+    document.getElementById('grandQte').textContent = grandQte;
+    updatePaiementPreview(grandTotal);
+}
+
+function updatePaiementPreview(total) {
+    const montantInput = document.getElementById('montantPaye');
+    const resteEl = document.getElementById('resteDisplay');
+    const badgeEl = document.getElementById('statutBadge');
+    const montant = parseFloat(montantInput.value);
+    if (total <= 0) { resteEl.value = ''; badgeEl.innerHTML = ''; return; }
+    const paye = isNaN(montant) ? total : Math.min(montant, total);
+    const reste = Math.max(total - paye, 0);
+    resteEl.value = reste.toFixed(3);
+    if (reste <= 0) {
+        badgeEl.innerHTML = '<span class="badge-stock-ok"><i class="bi bi-check-circle me-1"></i>Soldé</span>';
+    } else if (paye > 0) {
+        badgeEl.innerHTML = '<span class="badge-stock-low"><i class="bi bi-hourglass-split me-1"></i>Partiel</span>';
+    } else {
+        badgeEl.innerHTML = '<span class="badge-stock-rupture"><i class="bi bi-x-circle me-1"></i>Impayé</span>';
+    }
+}
+
+document.getElementById('montantPaye').addEventListener('input', function() {
+    const total = parseFloat(document.getElementById('grandTotal').textContent) || 0;
+    updatePaiementPreview(total);
+});
+
+document.querySelectorAll('.product-row').forEach(row => {
+    row.querySelector('.grid-qty').addEventListener('input', () => { recalcRow(row); recalcTotaux(); });
+    row.querySelector('.grid-prix').addEventListener('input', () => { recalcRow(row); recalcTotaux(); });
+});
+
+// Submit validation
+document.getElementById('achatForm').addEventListener('submit', function(e) {
+    let hasItems = false;
+    document.querySelectorAll('.product-row').forEach(row => {
+        const qty = parseInt(row.querySelector('.grid-qty').value) || 0;
+        if (qty > 0) hasItems = true;
+    });
+    if (!hasItems) {
+        e.preventDefault();
+        alert('Veuillez saisir une quantité pour au moins un produit.');
+    }
+});
+
+// Pre-select fournisseur if in URL
+window.addEventListener('load', function() {
+    const fSel = document.getElementById('fournisseurSelect');
+    if (fSel.value) fSel.dispatchEvent(new Event('change'));
+});
+{% endif %}
+</script>
+{% endblock %}

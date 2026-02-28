@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}Fournisseurs{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Fournisseurs</h1>
+        <p class="page-subtitle">{{ fournisseurs|length }} fournisseur(s) enregistré(s)</p>
+    </div>
+    <a href="{{ url_for('ajouter_fournisseur') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Ajouter
+    </a>
+</div>
+
+<div class="page-body">
+
+{% if fournisseurs %}
+<div class="table-card">
+    <table class="table mb-0">
+        <thead>
+            <tr>
+                <th>Fournisseur</th>
+                <th>Téléphone</th>
+                <th class="text-center">Prix négociés</th>
+                <th class="text-center">Achats</th>
+                <th class="text-end">Total achats</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for f in fournisseurs %}
+            {% set nb_achats = f.achats|length %}
+            {% set total_achats = f.achats|sum(attribute='total_achat') %}
+            <tr>
+                <td>
+                    <a href="{{ url_for('detail_fournisseur', id=f.id) }}"
+                       style="font-weight:600;color:var(--text-main);text-decoration:none;">
+                        <i class="bi bi-building" style="color:var(--accent);margin-right:5px;"></i>{{ f.nom }}
+                    </a>
+                    {% if f.note %}
+                    <div style="font-size:0.75rem;color:var(--text-muted);">{{ f.note }}</div>
+                    {% endif %}
+                </td>
+                <td style="color:var(--text-muted);">{{ f.telephone or '—' }}</td>
+                <td class="text-center">
+                    {% if f.prix_produits|length > 0 %}
+                    <span class="badge-stock-ok">{{ f.prix_produits|length }} produit(s)</span>
+                    {% else %}
+                    <span style="color:var(--text-muted);font-size:0.8rem;">Aucun</span>
+                    {% endif %}
+                </td>
+                <td class="text-center">{{ nb_achats }}</td>
+                <td class="text-end" style="font-weight:600;">
+                    {% if nb_achats > 0 %}{{ "%.3f"|format(total_achats) }} DT{% else %}—{% endif %}
+                </td>
+                <td class="text-end">
+                    <a href="{{ url_for('detail_fournisseur', id=f.id) }}"
+                       class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Détail">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    <a href="{{ url_for('modifier_fournisseur', id=f.id) }}"
+                       class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Modifier">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <form action="{{ url_for('supprimer_fournisseur', id=f.id) }}" method="POST"
+                          class="d-inline"
+                          onsubmit="return confirm('Supprimer {{ f.nom }} ? Les achats liés seront conservés.')">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary btn-icon"
+                                style="color:var(--danger);border-color:var(--danger);">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% else %}
+<div class="empty-state">
+    <i class="bi bi-building"></i>
+    <p>Aucun fournisseur enregistré.</p>
+    <a href="{{ url_for('ajouter_fournisseur') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Ajouter le premier fournisseur
+    </a>
+</div>
+{% endif %}
+
+</div>
+{% endblock %}

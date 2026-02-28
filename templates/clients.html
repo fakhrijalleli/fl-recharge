@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Clients{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Clients</h1>
+        <p class="page-subtitle">{{ clients|length }} client(s) enregistré(s)</p>
+    </div>
+    <a href="{{ url_for('ajouter_client') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Ajouter
+    </a>
+</div>
+
+<div class="page-body">
+
+{% if clients %}
+
+{% set total_du_global = clients|sum(attribute='total_du') %}
+{% if total_du_global > 0 %}
+<div class="inline-alert inline-alert-warning mb-3">
+    <i class="bi bi-exclamation-triangle"></i>
+    <span>Total impayés tous clients : <strong>{{ "%.3f"|format(total_du_global) }} DT</strong></span>
+</div>
+{% endif %}
+
+<div class="table-card">
+    <table class="table mb-0">
+        <thead>
+            <tr>
+                <th>Client</th>
+                <th>Téléphone</th>
+                <th class="text-center">Prix perso.</th>
+                <th class="text-center">Ventes</th>
+                <th class="text-end">Total ventes</th>
+                <th class="text-end">Reste à payer</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in clients %}
+            {% set nb_ventes = c.ventes|length %}
+            {% set ca_client = c.ventes|sum(attribute='total_ttc') %}
+            {% set du = c.total_du %}
+            <tr>
+                <td>
+                    <a href="{{ url_for('detail_client', id=c.id) }}"
+                       style="font-weight:600;color:var(--text-main);text-decoration:none;">
+                        <i class="bi bi-person" style="color:var(--accent);margin-right:5px;"></i>{{ c.nom }}
+                    </a>
+                    {% if c.note %}
+                    <div style="font-size:0.75rem;color:var(--text-muted);">{{ c.note }}</div>
+                    {% endif %}
+                </td>
+                <td style="color:var(--text-muted);">{{ c.telephone or '—' }}</td>
+                <td class="text-center">
+                    {% if c.prix_produits|length > 0 %}
+                    <span class="badge-stock-ok">{{ c.prix_produits|length }} produit(s)</span>
+                    {% else %}
+                    <span style="color:var(--text-muted);font-size:0.8rem;">Catalogue</span>
+                    {% endif %}
+                </td>
+                <td class="text-center">{{ nb_ventes }}</td>
+                <td class="text-end" style="font-weight:600;">
+                    {{ "%.3f"|format(ca_client) }} DT
+                </td>
+                <td class="text-end">
+                    {% if du > 0 %}
+                    <span style="font-weight:700;color:var(--danger);">{{ "%.3f"|format(du) }} DT</span>
+                    {% else %}
+                    <span style="color:var(--success);font-weight:600;"><i class="bi bi-check-circle"></i> Soldé</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    <a href="{{ url_for('detail_client', id=c.id) }}"
+                       class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Détail">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    <a href="{{ url_for('modifier_client', id=c.id) }}"
+                       class="btn btn-sm btn-outline-secondary btn-icon me-1" title="Modifier">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <form action="{{ url_for('supprimer_client', id=c.id) }}" method="POST"
+                          class="d-inline" onsubmit="return confirm('Supprimer {{ c.nom }} ? Ses ventes seront conservées.')">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary btn-icon"
+                                style="color:var(--danger);border-color:var(--danger);">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% else %}
+<div class="empty-state">
+    <i class="bi bi-people"></i>
+    <p>Aucun client enregistré.</p>
+    <a href="{{ url_for('ajouter_client') }}" class="btn btn-primary">
+        <i class="bi bi-plus me-1"></i>Ajouter le premier client
+    </a>
+</div>
+{% endif %}
+
+</div>
+{% endblock %}
